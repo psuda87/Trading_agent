@@ -73,7 +73,7 @@ def zatrzymaj():
 def ucz(K, Y, t, sp, g, ziarno):
     """Uczy siec ukladac spolki w kolejnosci. Strata: 1 - korelacja z prawdziwa kolejnoscia, liczona osobno dla kazdego dnia."""
     torch.manual_seed(ziarno); rng = np.random.default_rng(ziarno); siec = RODZAJE[g["rodzaj"]][0](g).to(DEV); opt = torch.optim.AdamW(siec.parameters(), lr=g["krok"], weight_decay=g["kara"], fused=DEV.type == "cuda")
-    t = np.asarray([x for x in t if x >= g["okno"] - 1]); dni = 8; ile = max(1, len(t) // dni); harm = torch.optim.lr_scheduler.OneCycleLR(opt, g["krok"], total_steps=ile * g["epoki"], pct_start=.2)
+    t = np.asarray([x for x in t if x >= g["okno"] - 1]); dni = 8; ile = max(1, len(t) // dni); harm = torch.optim.lr_scheduler.OneCycleLR(opt, g["krok"], total_steps=max(10, ile * g["epoki"]), pct_start=.2)
     y = torch.from_numpy(U.ranga(Y[np.ix_(t, sp)]).copy()).to(DEV); ma = torch.isfinite(y); y = torch.nan_to_num(y); S = torch.as_tensor(sp, device=DEV); Tt = torch.as_tensor(t, device=DEV); siec.train()
     for _ in range(g["epoki"]):
         zatrzymaj(); kol = torch.as_tensor(rng.permutation(len(t))[:ile * dni].reshape(ile, dni) if len(t) >= dni else np.arange(len(t))[None], device=DEV)
