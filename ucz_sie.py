@@ -38,7 +38,7 @@ OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok":
         **{f"ksztalt_{k}": f"kształt wykresu, fala {k}" for k in range(1, 7)}, "ksztalt_obrotu": "kształt obrotów",
         "t_ton": "ton konferencji", "t_ton_zmiana": "zmiana tonu konferencji", "t_ton_pytan": "ton odpowiedzi względem prezentacji", "t_niepewnosc": "niepewność na konferencji", "t_niepewnosc_zmiana": "zmiana niepewności",
         "t_zapowiedzi": "podwyżki i obniżki prognoz zarządu", "t_podobienstwo": "czy zarząd mówi to samo co rok temu", "t_dlugosc_zmiana": "zmiana długości konferencji", "t_liczby": "ile liczb podaje zarząd",
-        "dyw_do": "ile dni do spodziewanej dywidendy", "dyw_od": "ile dni od dywidendy", "dyw_wzrost": "wzrost dywidendy", "dyw_stopa": "wysokość najbliższej dywidendy"}
+        "dyw_do": "ile dni do spodziewanej dywidendy", "dyw_od": "ile dni od dywidendy", "dyw_wzrost": "wzrost dywidendy", "dyw_stopa": "wysokość najbliższej dywidendy", "siec_wykres": "ocena wykresu przez sieć neuronową"}
 DZIALANIA = {"razy": "×", "minus": "−", "wieksze": "większe z", "mniejsze": "mniejsze z", "gdy_wysoko": "gdy wysoko", "gdy_nisko": "gdy nisko"}
 PROG_DOPUSZCZENIA = .3
 # Trzech agentow uczy sie na zmiane. Techniczny widzi kursy, obroty i swiece; fundamentalny raporty, wycene, dywidendy i konferencje; wspolny wszystko.
@@ -51,7 +51,7 @@ FUNDAMENTY = {"zysk_do_ceny", "gotowka_do_ceny", "wzrost_przychodow", "wzrost_zy
 
 def pula(kto, nazwy):
     """Informacje, z ktorych wolno korzystac danemu agentowi."""
-    return [k for k in nazwy if kto == "wspolny" or k.startswith("o_") or (k in FUNDAMENTY) == (kto == "fundamentalny")]
+    return [k for k in nazwy if kto == "wspolny" or k != "siec_wykres" and (k.startswith("o_") or (k in FUNDAMENTY) == (kto == "fundamentalny"))]
 
 
 def okroj(g, dozwolone):
@@ -96,6 +96,9 @@ def dolacz(P):
     for k, v in dd.items(): P[k] = pd.DataFrame({x: v.get(x, np.full(len(dni), np.nan)) for x in kol}, index=dni)
     sw = pd.read_parquet(K / "swiece.parquet"); sw["date"] = pd.to_datetime(sw["date"])
     for k in "ohl": P["s_" + k] = sw.pivot(index="date", columns="symbol", values=k).reindex(index=dni, columns=kol).astype("float64")
+    P["siec"] = pd.DataFrame(np.nan, index=dni, columns=kol)               # ocena agenta wykresowego, gdy juz istnieje (wykresy.py)
+    if (N / "siec_cecha.npz").exists():
+        with np.load(N / "siec_cecha.npz") as z: P["siec"] = pd.DataFrame(z["ocena"].astype(float), index=pd.DatetimeIndex(z["dni"].astype("datetime64[ns]")), columns=z["spolki"].astype(str)).reindex(index=dni, columns=kol).ffill(limit=6)
     sic = pd.read_csv(K / "sektory.csv").set_index("symbol")["sic"].reindex(kol).fillna(0).astype(int)
     g2 = sic // 100; g = g2.where(g2.map(g2.value_counts()) >= 5, 1000 + sic // 1000)          # male branze laczymy w wieksze dzialy
     P["branza"] = pd.DataFrame([g.to_numpy()], index=dni[:1], columns=kol)
@@ -162,7 +165,7 @@ def zbuduj(P):
         z = np.full(v.shape, np.nan); z[59:] = np.lib.stride_tricks.sliding_window_view(v.to_numpy(), 60, axis=0) @ fale[k - 1]
         return pd.DataFrame(z, index=dni, columns=kol0) / v.rolling(60).std()
     F.update({f"ksztalt_{k}": rk(fala(c, k)) for k in range(1, 7)}); F["ksztalt_obrotu"] = rk(fala(np.log(vo.where(vo > 0).ffill(limit=5)), 1))
-    F.update({k: rk(P[k]) for k in OPIS if k.startswith(("t_", "dyw_")) and k != "dyw_stopa"}); F["dyw_stopa"] = rk(P["dyw_kwota_akcja"] / cena.rolling(60, min_periods=30).mean())
+    F.update({k: rk(P[k]) for k in OPIS if k.startswith(("t_", "dyw_")) and k != "dyw_stopa"}); F["siec_wykres"] = rk(P["siec"]); F["dyw_stopa"] = rk(P["dyw_kwota_akcja"] / cena.rolling(60, min_periods=30).mean())
     # Otoczenie rynku, opoznione o sesje, bo dane z danego dnia sa publikowane pozniej.
     E = pd.read_csv(K / "otoczenie.csv", parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
     lv, st, us, rp = np.log(E["vix"]), E["r10"], np.log(E["usdpln"]), np.log(E["ropa"].clip(lower=5))
@@ -182,7 +185,7 @@ def zbuduj(P):
     # Staly podzial spolek: raz przypisana nigdy nie zmienia grupy, nowe trafiaja do grup wedlug skrotu nazwy.
     stary = dict(pd.read_csv(K / "podzial.csv", keep_default_na=False).itertuples(index=False))
     cwicz = np.array([stary.get(x, "cwiczenia" if hashlib.md5(x.encode()).digest()[0] % 2 else "sprawdzian") == "cwiczenia" for x in sp])
-    return dict(dni=P["close"].index, X=X, nazwy=nazwy, **wyniki(P),
+    return dict(dni=P["close"].index, X=X, nazwy=nazwy, puste=() if P["siec"].notna().any(axis=None) else ("siec_wykres",), **wyniki(P),
                 cw=np.flatnonzero(cwicz), spr=np.flatnonzero(~cwicz), spolki=sp, P=P, koszt=koszt)
 
 
@@ -275,10 +278,12 @@ def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None, przesun=0, slad=None,
     for i in range(0, len(testy), blok):
         t = np.arange(max(pierwszy, testy[i] - 252 * g["lata"]), testy[i] - H, 5)      # wynik kazdego przykladu juz znany
         if zamroz is not None: t = np.arange(max(pierwszy, zamroz - 252 * g["lata"]), zamroz - H, 5)
-        X, y = kolumny(uz, D["X"][np.ix_(t, ucz, nr)], g).reshape(-1, k), ranga(D["Y"][H][np.ix_(t, ucz)]).ravel()
-        ok = np.isfinite(y); X, y = X[ok], y[ok]
-        B = testy[i:i + blok]; Xt = kolumny(uz, T["X"][np.ix_(B, test, nr)], g).reshape(-1, k)
-        if g["model"] == "liniowy":
+        B = testy[i:i + blok]
+        if g["model"] != "siec":
+            X, y = kolumny(uz, D["X"][np.ix_(t, ucz, nr)], g).reshape(-1, k), ranga(D["Y"][H][np.ix_(t, ucz)]).ravel()
+            ok = np.isfinite(y); X, y = X[ok], y[ok]; Xt = kolumny(uz, T["X"][np.ix_(B, test, nr)], g).reshape(-1, k)
+        if g["model"] == "siec": p = D["siec"](D, g, t, ucz, T, B, test)       # wykresy.py: uczy sie na dniach t, ocenia dni B
+        elif g["model"] == "liniowy":
             X0 = np.nan_to_num(X); w = np.linalg.solve(X0.T @ X0 + g["hamulec"] * len(X0) * .083 * np.eye(k), X0.T @ y); p = np.nan_to_num(Xt) @ w
         else:
             m = lgb.LGBMRegressor(n_estimators=g["drzewa"], learning_rate=.03, num_leaves=g["liscie"], min_child_samples=300, subsample=.7, subsample_freq=1, colsample_bytree=.7,
@@ -331,6 +336,23 @@ def p_hac(x, opoznienia=3):
     return float(stats.t.sf(x.mean() / np.sqrt(v / (n - 1)), n - 1)) if v > 0 else 1.
 
 
+def nastepny_numer(kat, co_najmniej):
+    """Kolejny numer podejscia do sprawdzianu, wspolny dla wszystkich agentow, takze gdy pracuja jednoczesnie w osobnych programach.
+    Numer raz wydany nie wraca, nawet gdy sprawdzian sie nie dokonczy: to tylko zaostrza prog."""
+    zamek, p = kat / "numer.lock", kat / "numery.json"
+    for _ in range(600):
+        try: os.close(os.open(zamek, os.O_CREAT | os.O_EXCL)); break
+        except (FileExistsError, PermissionError):
+            try:
+                if time.time() - zamek.stat().st_mtime > 60: zamek.unlink(missing_ok=True)       # zostal po przerwanym programie
+            except OSError: pass
+            time.sleep(.1)
+    else: raise RuntimeError("Nie moge nadac numeru sprawdzianu.")
+    try:
+        n = max(json.loads(p.read_text())["ostatni"] if p.exists() else 0, co_najmniej) + 1; t = p.with_suffix(".tmp"); t.write_text(json.dumps(dict(ostatni=n))); os.replace(t, p); return n
+    finally: zamek.unlink(missing_ok=True)
+
+
 def sprawdzian(D, g, ktory):
     """Obce spolki, pozniejsze lata, ukryte nazwy i przeskalowane kursy. Dla porownania: spolki i lata, na ktorych sie uczyl."""
     Q, gdzie = ukryj(D["P"], np.random.default_rng([11, ktory])); T = zbuduj(Q)
@@ -373,7 +395,7 @@ class Stan:
 
 def runda(D, S, ile=6):
     """Jedna runda jednego agenta. Kolejnosc wedlug zuzytego czasu, wiec udzialy z AGENCI dotycza czasu, a nie liczby rund."""
-    c = S.d; L = c["licznik"]; kto = min(AGENCI, key=lambda k: L[k]["czas"] / AGENCI[k][1]); d = c if kto == "wspolny" else c["agenci"][kto]; nazwy = pula(kto, D["nazwy"])
+    c = S.d; L = c["licznik"]; kto = min(AGENCI, key=lambda k: L[k]["czas"] / AGENCI[k][1]); d = c if kto == "wspolny" else c["agenci"][kto]; nazwy = [k for k in pula(kto, D["nazwy"]) if k not in D.get("puste", ())]
     c["runda"] += 1; r = c["runda"]; rng = np.random.default_rng([7, r]); t0 = time.time(); L[kto]["rundy"] += 1; c["kto"] = kto; p0 = c["proby"]
     G = [x for x in d.get("galeria", [])]
     if kto == "wspolny": G += [x for a in c["agenci"].values() for x in a["galeria"][:5] if x["wersja"] == WERSJA]        # wspolny uczy sie tez od dwoch pozostalych
@@ -410,7 +432,7 @@ def runda(D, S, ile=6):
     # Licznik podejsc jest wspolny dla wszystkich agentow, wiec trzech agentow nie zwieksza szansy na przypadkowe zaliczenie.
     rekord = max([w["cwiczenia"] for w in c["sprawdziany"] if w.get("wersja") == WERSJA and w.get("agent", "wspolny") == kto], default=PROG_DOPUSZCZENIA)
     if not M["sprawdzony"] and M["obrony"] >= 30 and np.mean(M["oceny"]) > rekord + .05:
-        w = sprawdzian(D, M["g"], len(c["sprawdziany"]) + 1); M["sprawdzony"] = True
+        w = sprawdzian(D, M["g"], nastepny_numer(S.kat, len(c["sprawdziany"]))); M["sprawdzony"] = True
         c["sprawdziany"].append(dict(w, agent=kto, runda=r, wersja=WERSJA, g=M["g"], kiedy=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), cwiczenia=float(np.mean(M["oceny"]))))
         if w["zdany"] and not c["zdany"]: c["zdany"] = c["sprawdziany"][-1]
     # Po 60 rundach bez poprawy zaczynamy od zupelnie nowego pomyslu; stary zostaje w historii.
@@ -419,7 +441,11 @@ def runda(D, S, ile=6):
     return m, zmiana
 
 
+def NAZWA(k): return "Wykresowy" if k == "wykresowy" else AGENCI[k][0]
+
+
 def slowa(g):
+    if g["model"] == "siec": return g["opis"]
     m = "model liniowy" if g["model"] == "liniowy" else f"{g['drzewa']} drzew decyzyjnych"
     return f"{m}, trzyma spółki {g['H']} sesji{', wymienia je ostrożnie' if g.get('bufor') else ''}, uczy się na {'całej historii' if g['lata'] == 99 else str(g['lata']) + ' latach'}: " + ", ".join(OPIS[c] for c in g["cechy"]) + ("; własne wskaźniki: " + ", ".join(f"({OPIS[x]} {DZIALANIA[o]} {OPIS[y]})" if o in ("razy", "minus") else f"({DZIALANIA[o]}: {OPIS[x]}, {OPIS[y]})" if o in ("wieksze", "mniejsze") else f"({OPIS[x]}, {DZIALANIA[o]}: {OPIS[y]})" for o, x, y in g["wlasne"]) if g.get("wlasne") else "")
 
@@ -434,18 +460,23 @@ def strona(S, D, odswiez=True):
     ax.legend(frameon=False, ncol=3, loc="lower left", bbox_to_anchor=(0, 1))
     ax.axhline(0, color="#777", lw=.8); ax.set_xlabel("Runda (ostatnie 1500 każdego agenta)"); ax.set_ylabel("Ocena mistrza"); ax.spines[["top", "right"]].set_visible(False); ax.grid(alpha=.2); fig.tight_layout()
     f = io.BytesIO(); fig.savefig(f, dpi=100); plt.close(fig)
-    sp = d["sprawdziany"]; najl = lambda A: max([x for x in A.get("galeria", []) if x["wersja"] == WERSJA], key=lambda x: x["ocena"], default=None)
-    if d["zdany"]: st = f"<b>Agent zdał sprawdzian ({AGENCI[d['zdany'].get('agent', 'wspolny')][0].lower()}).</b> Następny krok to test na sejfie i prognozy na papierze, jeszcze nie prawdziwe pieniądze. Napisz do Claude."
+    pw = N / "wykresy.json"; W = json.loads(pw.read_text(encoding="utf-8")) if S.kat == N and pw.exists() else None        # agent wykresowy pracuje osobno, na karcie
+    sp = sorted(d["sprawdziany"] + (W["sprawdziany"] if W else []), key=lambda w: w["ktory"]); najl = lambda A: max([x for x in A.get("galeria", []) if x["wersja"] == WERSJA], key=lambda x: x["ocena"], default=None)
+    zd = next((w for w in sp if w["zdany"]), None)
+    if zd: st = f"<b>Agent zdał sprawdzian ({NAZWA(zd.get('agent', 'wspolny')).lower()}).</b> Następny krok to test na sejfie i prognozy na papierze, jeszcze nie prawdziwe pieniądze. Napisz do Claude."
     elif sp: st = f"Podejścia do sprawdzianu: {len(sp)}, zdane: {sum(w['zdany'] for w in sp)} (w obecnej wersji {WERSJA}: {sum(w.get('wersja') == WERSJA for w in sp)} podejść). Agent szuka dalej."
     else: st = "Agent jeszcze nie podchodził do sprawdzianu. Najpierw musi mieć pomysł, który broni się w wielu próbach."
-    wsp = "".join(f"<tr><td>{w['ktory']}<td>{AGENCI[w.get('agent', 'wspolny')][0]}<td>{w['kiedy']}<td>{pl(w['ic_znane'], 3)}<td>{pl(w['ic'], 3)}<td>{pl(w['przewaga'])}<td>{w['p']:.3f}<td>{w['prog']:.4f}<td>{'zdany' if w['zdany'] else 'niezdany'}<td class=u>{e(slowa(w['g']))}</tr>" for w in sp[::-1][:20]).replace("0.", "0,")
+    wsp = "".join(f"<tr><td>{w['ktory']}<td>{NAZWA(w.get('agent', 'wspolny'))}<td>{w['kiedy']}<td>{pl(w['ic_znane'], 3)}<td>{pl(w['ic'], 3)}<td>{pl(w['przewaga'])}<td>{w['p']:.3f}<td>{w['prog']:.4f}<td>{'zdany' if w['zdany'] else 'niezdany'}<td class=u>{e(slowa(w['g']))}</tr>" for w in sp[::-1][:20]).replace("0.", "0,")
     wo = "".join(f"<tr><td>{w['runda']}<td>{AGENCI[k][0]}<td>{w['rodzaj']}<td>{pl(w['ocena'], 2)}<td>{pl(w['przewaga'])}<td>{'tak' if w['lepszy'] else 'nie'}<td class=u>{e(slowa(w['g']))}</tr>" for w, k in sorted(((w, k) for k, A in kto.items() for w in A["ostatnie"]), key=lambda x: -x[0]["runda"])[:18])
     gal = [(x, k) for k, A in kto.items() for x in A.get("galeria", [])[:6]]
     galeria = ("<div><table><tr><th>Agent<th>Ocena<th>Próby<th>Pomysł</tr>" + "".join(f"<tr><td>{AGENCI[k][0]}<td>{pl(x['ocena'], 2)}<td>{x['prob']}{'' if x['wersja'] == WERSJA else ' (stara skala)'}<td class=u>{e(slowa(x['g']))}</tr>" for x, k in gal) + "</table></div>") if gal else "<p>Jeszcze pusto.</p>"
     def wa(k, A):
         L, M, n = d["licznik"][k], A["mistrz"], najl(A); ile = sum(w.get("agent", "wspolny") == k for w in sp)
         return f"<tr><td><b style='color:{AGENCI[k][2]}'>●</b> {AGENCI[k][0]}<td>{L['rundy']}<td>{L['proby']}<td>{pl(n['ocena'], 2) + f' ({n["prob"]} prób)' if n else '–'}<td>{pl(np.mean(M['oceny']), 2) + f' (obrony: {M["obrony"]})' if M and M['oceny'] else 'szuka nowego'}<td>{ile}</tr>"
-    tab = "".join(wa(k, A) for k, A in kto.items()); mist = "".join(f"<p><b>{AGENCI[k][0]}.</b> {e(slowa(A['mistrz']['g'])) if A['mistrz'] else 'Szuka nowego.'}</p>" for k, A in kto.items())
+    tab = "".join(wa(k, A) for k, A in kto.items())
+    if W:
+        M, G = W["mistrz"], W["galeria"]; tab += f"<tr><td><b style='color:#8a5cd6'>●</b> Wykresowy (karta)<td>{W['runda']}<td>{W['proby']}<td>{pl(G[0]['ocena'], 2) + f' ({G[0]["prob"]} prób)' if G else '–'}<td>{pl(np.mean(M['oceny']), 2) + f' (obrony: {M["obrony"]})' if M and M['oceny'] else 'szuka nowego'}<td>{len(W['sprawdziany'])}</tr>"
+    mist = "".join(f"<p><b>{AGENCI[k][0]}.</b> {e(slowa(A['mistrz']['g'])) if A['mistrz'] else 'Szuka nowego.'}</p>" for k, A in kto.items()) + (f"<p><b>Wykresowy.</b> {e(W['mistrz']['g']['opis'])}</p>" if W and W["mistrz"] else "")
     c = sorted(((s / n, n, k) for k, (n, s) in d["cechy"].items() if n >= 10), reverse=True)
     wc = "".join(f"<tr><td>{OPIS[k]}<td>{n}<td>{pl(s, 2)}</tr>" for s, n, k in c)
     (K / "raporty").mkdir(exist_ok=True); p = (K / "raporty" / "nauka.html") if S.kat == N else S.kat / "nauka.html"
@@ -453,7 +484,7 @@ def strona(S, D, odswiez=True):
 <style>body{{font:16px/1.5 system-ui;max-width:1100px;margin:24px auto;padding:0 16px;color:#222;background:#fff}}h2{{font-size:19px;margin-top:32px}}div{{overflow-x:auto}}table{{border-collapse:collapse;font-size:15px}}
 td,th{{padding:7px 14px 7px 0;border-bottom:1px solid #ddd;text-align:left;vertical-align:top;white-space:nowrap}}.u{{white-space:normal;min-width:320px}}img{{width:100%}}.m{{color:#666;font-size:14px}}</style></head><body>
 <h1>Nauka agenta</h1><p>{st}</p><p>Sprawdzone pomysły: <b>{d['proby']}</b>, rundy: <b>{d['runda']}</b>, czas nauki: <b>{d['sekundy'] / 3600:.1f} h</b>, spółki: {len(D['spolki'])}. <span class=m>Ostatnia zmiana {datetime.datetime.now():%d.%m.%Y %H:%M}, strona odświeża się co minutę.</span></p>
-<h2>Trzej agenci</h2><p>Techniczny widzi kursy, obroty i świece. Fundamentalny raporty, wycenę, dywidendy i konferencje. Wspólny widzi wszystko, uczy się też od dwóch pozostałych i ma połowę czasu. Stan całego rynku widzą wszyscy.</p>
+<h2>Agenci</h2><p>Techniczny widzi kursy, obroty i świece. Fundamentalny raporty, wycenę, dywidendy i konferencje. Wspólny widzi wszystko, uczy się też od dwóch pozostałych i ma połowę czasu. Stan całego rynku widzą ci trzej. Wykresowy to sieć neuronowa na karcie graficznej: ogląda same świece i obroty, pracuje osobno.</p>
 <div><table><tr><th>Agent<th>Rundy<th>Pomysły<th>Najlepszy zapamiętany<th>Obecny mistrz<th>Sprawdziany</tr>{tab}</table></div>
 <p class=m>Wspólny ma za sobą całą wcześniejszą naukę, a dwaj pozostali zaczęli 25.12.2026 od jego najlepszych pomysłów okrojonych do swojej dziedziny. Na porównanie trzeba poczekać.</p>
 <img src="data:image/png;base64,{base64.b64encode(f.getvalue()).decode()}" alt="Ocena mistrzów w kolejnych rundach">
@@ -477,6 +508,7 @@ if __name__ == "__main__":
         while not a.rundy or i < a.rundy:
             if (N / "restart.txt").exists():                 # sygnal: wgrano nowa wersje programu albo danych
                 (N / "restart.txt").replace(N / "restart_ostatni.txt"); raise SystemExit(3)
+            if (N / "stop.txt").exists(): print("Zatrzymane na prosbe. Postep jest zapisany.", flush=True); break
             kopia = json.dumps(S.d, ensure_ascii=False)
             try:
                 m, zm = runda(D, S); bledy = 0

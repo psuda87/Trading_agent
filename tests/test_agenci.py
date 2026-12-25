@@ -11,7 +11,7 @@ def uzyte(g): return {*g["cechy"], *[x for w in g.get("wlasne", []) for x in w[1
 
 def test_1_podzial_informacji():
     n = list(U.OPIS); t, f, w = (set(U.pula(k, n)) for k in ("techniczny", "fundamentalny", "wspolny")); o = {k for k in n if k.startswith("o_")}
-    assert U.FUNDAMENTY <= set(n) and t & f == o and t | f == w == set(n); print("   technicznych", len(t - o), "fundamentalnych", len(f - o), "rynkowych", len(o))
+    assert U.FUNDAMENTY <= set(n) and t & f == o and t | f | {"siec_wykres"} == w == set(n); print("   technicznych", len(t - o), "fundamentalnych", len(f - o), "rynkowych", len(o))
 
 
 def test_2_historia_i_dziedziny():

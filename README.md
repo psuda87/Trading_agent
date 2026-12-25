@@ -71,6 +71,10 @@ co działo się potem. Najlepsze sprawdza na innych spółkach i późniejszych 
 
 **Trzej agenci.** `ucz_sie.py` prowadzi na zmianę agenta technicznego, fundamentalnego i wspólnego (połowa czasu). Wspólny przejął całą dotychczasową naukę i korzysta też z pomysłów dwóch pozostałych. Licznik sprawdzianów jest jeden, więc trzech agentów nie zwiększa szansy na przypadkowe zaliczenie. Porównanie: `raporty/nauka.html`, testy: `python tests/test_agenci.py`.
 
+**Agent wykresowy (karta NVIDIA).** `WYKRESY.bat` uruchamia `wykresy.py`: sieć neuronową, która ogląda świece i obroty. Pracuje obok pozostałych, w osobnym pliku `nauka/wykresy.json`, z tymi samymi zasadami i wspólnym licznikiem sprawdzianów. Jej oceny może potem wykorzystać agent wspólny. Testy: `python tests/test_wykresy.py`.
+
+`WLACZ_AGENTOW.bat` włącza wszystkich, `WYLACZ_KOMPUTER.bat` zapisuje postęp i wyłącza komputer.
+
 `python kierunek.py` osobno mierzy, czy agent umie przewidzieć sam wzrost lub spadek: `raporty/kierunek_v2.html`.
 
 Odpowiedź na audyt: [ODPOWIEDZ_CLAUDE.md](ODPOWIEDZ_CLAUDE.md). Testy: `python tests/test_p0.py` i `python tests/test_kierunek.py`.
