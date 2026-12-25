@@ -4,7 +4,7 @@ Uzycie: python wykresy.py [--rundy N] [--cpu]      Pracuje obok ucz_sie.py, w os
 Zasady te same co u pozostalych agentow: cwiczenia na polowie spolek 2013-2019, rozliczenie i koszty z ucz_sie.py, sprawdzian na obcych spolkach
 bez nazw, wspolny licznik podejsc, sejf odciety na starcie. Siec widzi tylko dane do dnia decyzji i uczy sie na wynikach juz wtedy znanych.
 Gdy znajdzie pomysl, ktory sie broni, zapisuje swoje oceny do nauka/siec_cecha.npz i agent wspolny moze z nich korzystac."""
-import argparse, datetime, hashlib, json, os, time
+import argparse, concurrent.futures, datetime, hashlib, json, os, subprocess, threading, time
 import numpy as np
 import pandas as pd
 import torch
@@ -13,6 +13,8 @@ import torch.nn.functional as F
 import ucz_sie as U
 
 N, WERSJA = U.N, 1
+NARAZ = 2                                                     # tyle pomyslow liczy naraz karta 12 GB
+PULA, ZAMEK = concurrent.futures.ThreadPoolExecutor(4), threading.Lock(); KANALY_ZAMEK = threading.Lock()
 DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 KANALY = ("zwrot", "wzgledem rynku", "szczyt", "dolek", "otwarcie", "obrot", "rynek", "jest")
 torch.backends.cudnn.benchmark = True
@@ -35,6 +37,32 @@ def kanaly(P):
          pd.DataFrame(np.repeat((m / zmr).to_numpy()[:, None], a.shape[1], 1), index=a.index, columns=a.columns)]
     w = [np.nan_to_num(x.replace([np.inf, -np.inf], np.nan).clip(-6, 6).to_numpy(np.float32)) for x in w] + [P["close"].notna().to_numpy(np.float32)]
     return torch.from_numpy(np.stack(w).transpose(2, 0, 1).copy()).to(DEV)
+
+
+def zuzycie(okres=3):
+    """Srednie obciazenie karty wedlug nvidia-smi, mierzone w tle."""
+    w = []
+    def petla():
+        while True:
+            try: w.append(int(subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.split()[0]))
+            except Exception: pass
+            time.sleep(okres)
+    threading.Thread(target=petla, daemon=True).start(); return w
+
+
+def ocen_wiele(D, zadania):
+    """Kilka pomyslow naraz, zeby karta nie czekala. Bledy i prosba o zatrzymanie przechodza do glownej petli."""
+    if NARAZ == 1 or DEV.type == "cpu": return [U.ocen(D, g, z) for g, z in zadania]
+    w = [None] * len(zadania); kolejka = iter(enumerate(zadania)); blad = []
+    def pracuj():
+        while not blad:
+            with ZAMEK: x = next(kolejka, None)
+            if x is None: return
+            try: w[x[0]] = U.ocen(D, *x[1])
+            except BaseException as e: blad.append(e)
+    for f in [PULA.submit(pracuj) for _ in range(NARAZ)]: f.result()
+    if blad: raise blad[0]
+    return w
 
 
 class Blok(nn.Module):
@@ -79,7 +107,9 @@ def zatrzymaj():
 
 def ucz(K, Y, t, sp, g, ziarno):
     """Uczy siec ukladac spolki w kolejnosci. Strata: 1 - korelacja z prawdziwa kolejnoscia, liczona osobno dla kazdego dnia."""
-    torch.manual_seed(ziarno); rng = np.random.default_rng(ziarno); siec = RODZAJE[g["rodzaj"]][0](g).to(DEV); opt = torch.optim.AdamW(siec.parameters(), lr=g["krok"], weight_decay=g["kara"], fused=DEV.type == "cuda")
+    rng = np.random.default_rng(ziarno)
+    with ZAMEK: torch.manual_seed(ziarno); siec = RODZAJE[g["rodzaj"]][0](g).to(DEV)      # start sieci zalezy od ziarna; samo liczenie na karcie nie jest co do cyfry powtarzalne
+    opt = torch.optim.AdamW(siec.parameters(), lr=g["krok"], weight_decay=g["kara"], fused=DEV.type == "cuda")
     t = np.asarray([x for x in t if x >= g["okno"] - 1]); dni = 8; ile = max(1, len(t) // dni); harm = torch.optim.lr_scheduler.OneCycleLR(opt, g["krok"], total_steps=max(10, ile * g["epoki"]), pct_start=.2)
     y = torch.from_numpy(U.ranga(Y[np.ix_(t, sp)]).copy()).to(DEV); ma = torch.isfinite(y); y = torch.nan_to_num(y); S = torch.as_tensor(sp, device=DEV); Tt = torch.as_tensor(t, device=DEV); siec.train()
     for _ in range(g["epoki"]):
@@ -94,14 +124,16 @@ def ucz(K, Y, t, sp, g, ziarno):
 
 @torch.no_grad()
 def ocen_dni(siec, K, B, sp, g):
-    t, s = (torch.as_tensor(np.asarray(x), device=DEV) for x in (np.repeat(B, len(sp)), np.tile(sp, len(B)))); w = [siec(okna(K, t[i:i + 8192], s[i:i + 8192], g["okno"])).float() for i in range(0, len(t), 8192)]
+    t, s = (torch.as_tensor(np.asarray(x), device=DEV) for x in (np.repeat(B, len(sp)), np.tile(sp, len(B)))); w = [siec(okna(K, t[i:i + 4096], s[i:i + 4096], g["okno"])).float() for i in range(0, len(t), 4096)]
     return torch.cat(w).cpu().numpy().astype(float).reshape(len(B), len(sp))
 
 
 def model_sieci(D, g, t, ucz_sp, T, B, test):
     """Wtyczka do ucz_sie.przebieg: srednia z kilku sieci uczonych od roznych poczatkow. Kazda siec to osobna ocena w tej samej skali."""
     for X in (D, T):
-        if "kanaly" not in X: X["kanaly"] = kanaly(X["P"])
+        if "kanaly" not in X:
+            with KANALY_ZAMEK:
+                if "kanaly" not in X: X["kanaly"] = kanaly(X["P"])
     z0 = int(hashlib.md5(json.dumps([g["rodzaj"], int(t[0]), int(t[-1]), len(ucz_sp), int(ucz_sp[0])]).encode()).hexdigest()[:7], 16); p = 0
     for i in range(g["kopie"]):
         q = ocen_dni(ucz(D["kanaly"], D["Y"][g["H"]], t, ucz_sp, g, z0 + i), T["kanaly"], B, test, g); p = p + (q - q.mean(1, keepdims=True)) / (q.std(1, keepdims=True) + 1e-9)
@@ -147,12 +179,12 @@ def runda(D, d):
     d["runda"] += 1; r = d["runda"]; rng = np.random.default_rng([23, r]); t0 = time.time()
     if d["mistrz"] is None: d["mistrz"] = dict(g=losowy(rng) if not d["galeria"] or rng.random() < .5 else zmien(d["galeria"][int(rng.integers(len(d["galeria"])))]["g"], rng), oceny=[], od=r, obrony=0, sprawdzony=False)
     else: d["mistrz"]["obrony"] += 1
-    M = d["mistrz"]; m = U.ocen(D, M["g"], r); M["oceny"].append(m["ocena"]); pr = []; print(f"  mistrz {m['ocena']:+.2f} ({time.time() - t0:.0f} s): {M['g']['opis']}", flush=True)
-    for rodzaj, g in (("poprawka", zmien(M["g"], rng)), ("nowy pomysł", losowy(rng))):
-        t1 = time.time(); w = U.ocen(D, g, r); d["proby"] += 1; pr.append((w["ocena"], g)); d["ostatnie"] = ([dict(runda=r, g=g, **w, rodzaj=rodzaj, lepszy=w["ocena"] > m["ocena"])] + d["ostatnie"])[:12]; print(f"  {rodzaj} {w['ocena']:+.2f} ({time.time() - t1:.0f} s): {g['opis']}", flush=True)
+    M = d["mistrz"]; nowe = [("poprawka", zmien(M["g"], rng)), ("nowy pomysł", losowy(rng))]; m, *wy = ocen_wiele(D, [(g, r) for g in (M["g"], *[g for _, g in nowe])]); M["oceny"].append(m["ocena"]); pr = []; print(f"  mistrz {m['ocena']:+.2f}: {M['g']['opis']}")
+    for (rodzaj, g), w in zip(nowe, wy):
+        d["proby"] += 1; pr.append((w["ocena"], g)); d["ostatnie"] = ([dict(runda=r, g=g, **w, rodzaj=rodzaj, lepszy=w["ocena"] > m["ocena"])] + d["ostatnie"])[:12]; print(f"  {rodzaj} {w['ocena']:+.2f}: {g['opis']}")
     naj = max(pr, key=lambda x: x[0]); zmiana = False
     if naj[0] > m["ocena"] + .05:                             # rewanz na trzech innych podzialach
-        z = [2 * 10**6 + 3 * r + i for i in range(3)]; a, b = ([U.ocen(D, g, i)["ocena"] for i in z] for g in (naj[1], M["g"]))
+        z = [2 * 10**6 + 3 * r + i for i in range(3)]; o = [w["ocena"] for w in ocen_wiele(D, [(g, i) for g in (naj[1], M["g"]) for i in z])]; a, b = o[:3], o[3:]
         if min(np.subtract(a, b)) > 0: zapamietaj(d, M); d["mistrz"] = M = dict(g=naj[1], oceny=a, od=r, obrony=0, sprawdzony=False); zmiana = True
     d["historia"].append([r, round(float(np.mean(M["oceny"])), 3), int(zmiana)])
     rekord = max([w["cwiczenia"] for w in d["sprawdziany"] if w.get("wersja") == WERSJA], default=U.PROG_DOPUSZCZENIA)      # te same warunki co u pozostalych agentow
@@ -178,25 +210,25 @@ def oddaj_ceche(D, d):
     G = [x for x in d["galeria"] if x["wersja"] == WERSJA]; c = d.get("cecha") or dict(ocena=0., kiedy=0.)
     if not G or G[0]["ocena"] <= c["ocena"] + .05 or time.time() - c["kiedy"] < 6 * 3600: return
     W = cecha(D, G[0]["g"]); t = N / "siec_cecha.tmp.npz"; np.savez_compressed(t, ocena=W.astype(np.float16), dni=np.asarray(D["dni"], "datetime64[ns]"), spolki=D["spolki"].astype(str)); os.replace(t, N / "siec_cecha.npz")
-    d["cecha"] = dict(ocena=G[0]["ocena"], kiedy=time.time(), g=G[0]["g"]); zapisz(d); (N / "restart.txt").write_text("nowa ocena wykresow"); print("Przekazalem oceny wykresow agentowi wspolnemu.", flush=True)
+    d["cecha"] = dict(ocena=G[0]["ocena"], kiedy=time.time(), g=G[0]["g"]); zapisz(d); (N / "restart.txt").write_text("nowa ocena wykresow"); print("Przekazalem oceny wykresow agentowi wspolnemu.")
 
 
 if __name__ == "__main__":
-    a = argparse.ArgumentParser(); a.add_argument("--rundy", type=int, default=0); a.add_argument("--cpu", action="store_true"); a = a.parse_args(); N.mkdir(exist_ok=True)
+    a = argparse.ArgumentParser(); a.add_argument("--rundy", type=int, default=0); a.add_argument("--cpu", action="store_true"); a.add_argument("--naraz", type=int, default=NARAZ); a = a.parse_args(); N.mkdir(exist_ok=True); NARAZ = a.naraz
     if a.cpu: DEV = torch.device("cpu")
     elif DEV.type != "cuda": raise SystemExit("PyTorch nie widzi karty NVIDIA.")
-    print(f"PyTorch {torch.__version__}, " + (f"karta {torch.cuda.get_device_name()}, {torch.cuda.get_device_properties(0).total_memory / 2**30:.0f} GB" if DEV.type == "cuda" else "procesor"), flush=True)
-    (N / "restart_wykresy.txt").unlink(missing_ok=True); D = U.przygotuj(); D["siec"] = model_sieci; d = wczytaj_stan(); print(f"Spolki: {len(D['spolki'])}, dane do {D['dni'][-1]:%Y-%m-%d}.", flush=True); i = bledy = 0
+    print(f"PyTorch {torch.__version__}, " + (f"karta {torch.cuda.get_device_name()}, {torch.cuda.get_device_properties(0).total_memory / 2**30:.0f} GB" if DEV.type == "cuda" else "procesor"))
+    (N / "restart_wykresy.txt").unlink(missing_ok=True); D = U.przygotuj(); D["siec"] = model_sieci; d = wczytaj_stan(); print(f"Spolki: {len(D['spolki'])}, dane do {D['dni'][-1]:%Y-%m-%d}."); i = bledy = 0; obc = zuzycie() if DEV.type == "cuda" else []
     while not a.rundy or i < a.rundy:
         kopia = json.dumps(d, ensure_ascii=False)
         try:
-            zatrzymaj(); t0 = time.time(); zm = runda(D, d); zapisz(d); i += 1; bledy = 0; print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, {time.time() - t0:.0f} s" + (f", pamiec karty {torch.cuda.max_memory_allocated() / 2**30:.1f} GB" if DEV.type == "cuda" else ""), flush=True); oddaj_ceche(D, d)
+            zatrzymaj(); t0 = time.time(); obc.clear(); zm = runda(D, d); zapisz(d); i += 1; bledy = 0; print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, {time.time() - t0:.0f} s" + (f", pamiec karty {torch.cuda.max_memory_allocated() / 2**30:.1f} GB, obciazenie karty {np.mean(obc or [0]):.0f}%" if DEV.type == "cuda" else "")); oddaj_ceche(D, d)
         except Stop:
-            if (N / "stop.txt").exists(): print("Zatrzymane na prosbe. Postep jest zapisany.", flush=True); break
+            if (N / "stop.txt").exists(): print("Zatrzymane na prosbe. Postep jest zapisany."); break
             (N / "restart_wykresy.txt").unlink(missing_ok=True); raise SystemExit(3)
         except KeyboardInterrupt: print("Zatrzymane. Postep jest zapisany."); break
         except Exception as e:                                # jedna nieudana runda nie konczy nauki
-            r = d["runda"]; d = json.loads(kopia); d["runda"] = r; bledy += 1; print(f"Runda {r}: blad {type(e).__name__}: {e}", flush=True)
+            r = d["runda"]; d = json.loads(kopia); d["runda"] = r; bledy += 1; print(f"Runda {r}: blad {type(e).__name__}: {e}")
             with open(N / "bledy_wykresy.txt", "a", encoding="utf-8") as f: f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} runda {r}: {type(e).__name__}: {e}\n")
             if DEV.type == "cuda": torch.cuda.empty_cache()
             if bledy >= 5: raise
