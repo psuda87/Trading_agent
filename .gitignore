@@ -1,0 +1,9 @@
+__pycache__/
+kronos/
+rynek/
+raporty/
+dane/
+dane_usa/
+czytnik/teksty/
+czytnik/oceny.json
+czytnik/kursy.csv

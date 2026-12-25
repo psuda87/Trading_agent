@@ -1,0 +1,6 @@
+id,symbol,konferencja,zapisano,kurs_z_dnia,ton,prognoza,popyt,marze,ryzyko,odpowiedzi,uzasadnienie,zmiennosc,stala_z,uczaca_z,nauczona_na,wejscie,wyjscie,wynik
+ORCL_2026-12-14,ORCL,2026-12-14,2026-12-25 09:10,2026-12-24,2,1,2,-1,-1,0,"Chmura rośnie coraz szybciej, a prognoza zysku na akcję poszła w górę. Minusy: niższe marże w kolejnych kwartałach, ujemna gotówka i mniejszy portfel zamówień niż kwartał temu.",0.03953,0.075,0.075,0,,,
+NKE_2026-12-17,NKE,2026-12-17,2026-12-25 09:10,2026-12-24,-1,0,-2,-1,-2,-1,"Przychody spadły o 11%, w Chinach o 32%. Prognoza bez zmian, ale dochodzą cła, opóźnienia dostaw i ostrożniejsi klienci; o poprawie w Chinach mało konkretów.",0.01907,-0.175,-0.175,0,,,
+ACN_2026-12-17,ACN,2026-12-17,2026-12-25 09:10,2026-12-24,1,0,0,0,0,0,"Solidny kwartał, ale popyt bez zmian, a prognoza niższa tylko przez kursy walut. W następnym kwartale marża może spaść.",0.03029,0.025,0.025,0,,,
+BB_2026-12-17,BB,2026-12-17,2026-12-25 09:10,2026-12-24,2,2,1,2,0,0,"Trzeci kwartał z rzędu powyżej planu i trzecia podwyżka prognoz, rekordowa marża QNX. Słabiej wypadła część z bezpieczną komunikacją.",0.04133,0.175,0.175,0,,,
+COST_2026-12-10,COST,2026-12-10,2026-12-25 09:10,2026-12-24,1,0,2,0,-1,0,"Mocna sprzedaż i lepsze odnowienia członkostwa. Część zysku to jednorazowe zwroty ceł, które w następnym kwartale obciążą wynik.",0.01225,0.05,0.05,0,,,

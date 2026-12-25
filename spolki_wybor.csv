@@ -1,0 +1,163 @@
+pozycja,nazwa,symbol,przychody_2010,stan
+1,WALMART INC.,WMT,421849000000,ok
+2,Exxon Mobil Corporation,,370125000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+3,TOYOTA MOTOR CORP/,TM,228427000000,ValueError: za malo raportow w wymaganym formacie
+4,Chevron Corp,CVX,204928000000,ok
+5,PETROBRAS - PETROLEO BRASILEIRO SA,PBR,150852000000,ValueError: za malo raportow w wymaganym formacie
+6,Phillips 66,PSX,146561000000,ValueError: brak kursow sprzed polowy 2010
+7,BERKSHIRE HATHAWAY INC,BRK-B,136185000000,ok
+8,General Motors Co,GM,135592000000,ValueError: brak kursow sprzed polowy 2010
+9,FORD MOTOR CO,F,128954000000,ok
+10,General Electric Company,GE,128560000000,ok
+11,HP INC.,HPQ,126033000000,ok
+12,AT&T INC.,T,124280000000,ok
+13,McKESSON CORPORATION,MCK,112084000000,ok
+14,Bank of America Corporation,BAC,110220000000,ok
+15,VERIZON COMMUNICATIONS INC.,VZ,106565000000,ok
+16,JPMORGAN CHASE & CO,JPM,102694000000,ok
+17,INTERNATIONAL BUSINESS MACHINES CORPORATION,IBM,99870000000,ok
+18,"Cardinal Health, Inc.",CAH,98503000000,ok
+19,CVS HEALTH CORPORATION,CVS,95778000000,ok
+20,UNITEDHEALTH GROUP INCORPORATED,UNH,94155000000,ok
+21,Citigroup Inc.,C,85776000000,ok
+22,COSTCO WHOLESALE CORP /NEW,COST,77946000000,ok
+23,THE PROCTER & GAMBLE COMPANY,PG,77567000000,ok
+24,AMERISOURCEBERGEN CORP,COR,76496106000,ok
+25,"AMERICAN INTERNATIONAL GROUP, INC.",AIG,72829000000,ok
+26,"HOME DEPOT, INC.",HD,67997000000,ok
+27,Philip Morris International Inc.,PM,67713000000,ok
+28,WALGREEN CO,,67420000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+29,TARGET CORP,TGT,67390000000,ok
+30,MEDCO HEALTH SOLUTIONS INC,,65968300000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+31,Apple Inc.,AAPL,65225000000,ok
+32,PFIZER INC,PFE,65165000000,ok
+33,BOEING CO,BA,64306000000,ok
+34,ConocoPhillips,COP,63335000000,ok
+35,Marathon Petroleum Corporation,MPC,62487000000,ValueError: brak kursow sprzed polowy 2010
+36,Microsoft Corporation,MSFT,62484000000,ok
+37,ARCHER-DANIELS-MIDLAND CO,ADM,61682000000,ok
+38,DELL INC,,61494000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+39,"ANTHEM, INC.",ELV,58698500000,ok
+40,"PepsiCo, Inc.",PEP,57838000000,ok
+41,DOW CHEMICAL CO /DE/,,53674000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+42,RAYTHEON TECHNOLOGIES CORPORATION,RTX,52275000000,ok
+43,"METLIFE, INC.",MET,52247000000,ok
+44,GENERAL ELECTRIC CAPITAL CORP,,49856000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+45,"United Parcel Service, Inc.",UPS,49545000000,ok
+46,LOWES COMPANIES INC,LOW,48815000000,ok
+47,Vale S.A.,VALE,48217000000,ValueError: za malo raportow w wymaganym formacie
+48,StoneX Group Inc.,SNEX,46940300000,ok
+49,"Merck & Co., Inc.",MRK,45987000000,ok
+50,BUNGE LIMITED,,45707000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+51,LOCKHEED MARTIN CORPORATION,LMT,45671000000,ok
+52,EXPRESS SCRIPTS HOLDING CO.,,44973200000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+53,EXPRESS SCRIPTS INC,,44973200000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+54,"BEST BUY CO., INC.",BBY,44432000000,ok
+55,INTEL CORP,INTC,43623000000,ok
+56,SEARS HOLDINGS CORP,,42664000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+57,CATERPILLAR INC,CAT,42588000000,ValueError: za malo raportow w wymaganym formacie
+58,FCA US LLC,,41946000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+59,"CISCO SYSTEMS, INC.",CSCO,40040000000,ok
+60,FedEx Corporation,FDX,39304000000,ok
+61,PRUDENTIAL FINANCIAL INC,PRU,38217000000,ok
+62,WALT DISNEY CO/,,38063000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+63,Comcast Corporation,CMCSA,37937000000,ok
+64,SYSCO CORP,,37243495000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+65,Oracle Corporation,ORCL,35622000000,ok
+66,ABBOTT LABORATORIES,ABT,35166721000,ok
+67,SUNOCO INC,,35082000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+68,SAFEWAY INC,,34784800000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+69,HESS CORPORATION,,34613000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+70,INGRAM MICRO INC,,34588984000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+71,JOHNSON CONTROLS INC,,34305000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+72,AETNA INC /PA/,,34246000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+73,"AMAZON.COM, INC.",AMZN,34204000000,ok
+74,ENTERPRISE PRODUCTS PARTNERS L.P.,EPD,33739300000,ok
+75,Humana Inc.,HUM,33596000000,ok
+76,"TWENTY-FIRST CENTURY FOX, INC.",,32778000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+77,SPRINT CORP,,32563000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+78,GENERAL DYNAMICS CORPORATION,GD,32466000000,ok
+79,HONEYWELL INTERNATIONAL INC,HON,32350000000,ok
+80,"DELTA AIR LINES, INC.",DAL,31755000000,ok
+81,ABB LTD,ABBNY,31589000000,ValueError: za malo raportow w wymaganym formacie
+82,"Mondelez International, Inc.",MDLZ,31489000000,ok
+83,ALLSTATE CORP,ALL,31400000000,ok
+84,Morgan Stanley,MS,31230000000,ok
+85,GOOGLE INC.,,29321000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+86,FLEX LTD.,FLEX,28679925000,ok
+87,"TYSON FOODS, INC.",TSN,28430000000,ok
+88,NORTHROP GRUMMAN CORP /DE/,NOC,28143000000,ok
+89,AMERICAN EXPRESS CO,AXP,27819000000,ok
+90,DUPONT E I DE NEMOURS & CO,,27700000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+91,TIME WARNER INC.,,26888000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+92,SCHLUMBERGER LIMITED/NV,SLB,26672000000,ok
+93,3M COMPANY,MMM,26662000000,ok
+94,DEERE & CO,DE,26004600000,ok
+95,PLAINS ALL AMERICAN PIPELINE LP,PAA,25893000000,ok
+96,"PUBLIX SUPER MARKETS, INC.",,25328054000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+97,CHS Inc.,CHSCL,25267931000,ValueError: brak kursow sprzed polowy 2010
+98,RITE AID CORP,,25214907000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+99,INTERNATIONAL PAPER CO /NEW/,IP,25179000000,ok
+100,RAYTHEON CO/,,25150000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+101,"Travelers Companies, Inc.",TRV,25112000000,ok
+102,"MACY'S, INC.",M,25003000000,ok
+103,"Altria Group, Inc.",MO,24363000000,ok
+104,STAPLES INC,,24135253000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+105,DIRECTV,,24102000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+106,MCDONALDS CORP,MCD,24074600000,ok
+107,FEDERAL EXPRESS CORP,,23990000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+108,TECH DATA CORP,,23619938000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+109,MAGNA INTERNATIONAL INC,MGA,23465000000,ValueError: za malo raportow w wymaganym formacie
+110,RICOH CO LTD,,23397747000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+111,"UNITED AIRLINES HOLDINGS, INC.",UAL,23325000000,ok
+112,Accenture plc,ACN,23094078000,ok
+113,ACCENTURE SCA,,23094078000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+114,ELI LILLY & Co,LLY,23076000000,ok
+115,KOMATSU LTD,,22206349000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+116,"THE TJX COMPANIES, INC.",TJX,21942193000,ok
+117,"THE HARTFORD FINANCIAL SERVICES GROUP, INC.",HIG,21770000000,ok
+118,XEROX CORP,,21633000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+119,CIGNA CORP,,21128000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+120,EMERSON ELECTRIC CO,EMR,21039000000,ok
+121,FLUOR CORPORATION,FLR,20849349000,ok
+122,Aflac Incorporated,AFL,20732000000,ok
+123,DIRECTV HOLDINGS LLC,,20268000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+124,"NIKE, Inc.",NKE,20117000000,ok
+125,MURPHY OIL CORPORATION,MUR,20092836000,ok
+126,BlackBerry Limited,BB,19907000000,ok
+127,KIMBERLY-CLARK CORPORATION,KMB,19746000000,ok
+128,BRISTOL-MYERS SQUIBB COMPANY,BMY,19484000000,ok
+129,"AVNET, INC.",AVT,19160172000,ok
+130,WORLD FUEL SERVICES CORPORATION,WKC,19131147000,ok
+131,OCCIDENTAL PETROLEUM CORPORATION,OXY,19045000000,ok
+132,TIME WARNER CABLE INC.,,18868000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+133,"ARROW ELECTRONICS, INC.",ARW,18744676000,ok
+134,EXELON CORPORATION,EXC,18644000000,ValueError: za malo raportow w wymaganym formacie
+135,KOHL’S CORP,KSS,18391000000,ok
+136,WHIRLPOOL CORP /DE/,WHR,18366000000,ok
+137,HALLIBURTON COMPANY,HAL,17973000000,ok
+138,"KRAFT FOODS GROUP, INC.",,17797000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+139,"OLD COPPER COMPANY, INC.",,17759000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+140,The Southern Company,SO,17456000000,ValueError: za malo raportow w wymaganym formacie
+141,United States Steel Corp,,17374000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+142,SUPERVALU INC,,17357000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+143,EMC CORP,,17015126000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+144,UNION PACIFIC CORPORATION,UNP,16965000000,ok
+145,"NOMURA HOLDINGS, INC.",NMR,16741000000,ValueError: za malo raportow w wymaganym formacie
+146,"NBCUNIVERSAL MEDIA, LLC",,16590000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+147,CAPITAL ONE FINANCIAL CORP,COF,16171000000,ok
+148,TEVA PHARMACEUTICAL INDUSTRIES LTD,TEVA,16121000000,ok
+149,Chubb Ltd,CB,16006000000,ok
+150,NUCOR CORPORATION,NUE,15844627000,ok
+151,CNH GLOBAL N V,,15608000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+152,COLGATE-PALMOLIVE COMPANY,CL,15564000000,ok
+153,MEDTRONIC INC,,15508000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+154,THE AES CORPORATION,AES,15443000000,ok
+155,ILLINOIS TOOL WORKS INC.,ITW,15416000000,ValueError: za malo raportow w wymaganym formacie
+156,"NEXTERA ENERGY, INC.",NEE,15317000000,ok
+157,PROGRESSIVE CORP/OH/,PGR,15215500000,ok
+158,"Dominion Energy, Inc.",D,15197000000,ok
+159,"PNC FINANCIAL SERVICES GROUP, INC.",PNC,15176000000,ValueError: za malo raportow w wymaganym formacie
+160,Amgen Inc.,AMGN,15053000000,ok
+161,TRW AUTOMOTIVE HOLDINGS CORP,,14916000000,"ValueError: nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)"
+162,"GAP, INC",GAP,14664000000,ok

@@ -1,0 +1,45 @@
+# Agent rysujący kontynuację wykresu
+
+    pip install -r requirements.txt
+    python pobierz_dane.py wig20 aapl    # jedyny skrypt z internetem
+    python testuj.py                     # test offline wszystkich plików z katalogu dane
+
+Raporty z wykresami trafiają do katalogu `raporty`.
+
+- `pobierz_dane.py`: WIG20 z GPW Benchmark, spółki z USA z Yahoo i SEC (wbudowane: aapl, msft, ko, jnj;
+  inne przez numer CIK, np. `nvda:1045810`), polskie spółki ze Stooq, np. `pko.pl` (serwis może odmówić).
+- `agent.py`: rysuje 20 sesji na podstawie wskaźników, podobnych formacji i, dla spółek z USA, danych z raportów.
+  Raport jest widoczny dla agenta dopiero od następnej sesji po publikacji.
+- `testuj.py`: ucina wykres w maks. 150 miejscach, pokazuje agentowi tylko przeszłość i ocenia wynik.
+- `python testuj.py --sejf`: test na odłożonych ostatnich 500 sesjach. Uruchom raz, na końcu;
+  każde użycie zapisuje się w `sejf_uzycia.txt`.
+
+## Ranking 100 spółek z USA
+
+    python ranking.py            # test offline na gotowych danych z katalogu dane_usa
+    python pobierz_spolki.py     # tylko do odświeżenia danych (pobiera ok. 480 MB)
+
+Co 20 sesji agent ustawia spółki od najlepszej do najgorszej na podstawie kursów i raportów, a test sprawdza,
+czy najlepsze 20% pobiło średnią. Lista spółek i powody odrzucenia: `spolki_wybor.csv`.
+Źródła: raporty z SEC, kursy ze zbioru defeatbeta/yahoo-finance-data (Hugging Face, licencja ODC-By).
+
+## Porównanie z modelem Kronos (opcjonalnie)
+
+    pip install torch einops huggingface_hub safetensors tqdm
+    python pobierz_dane.py kronos
+    python porownaj_kronos.py dane/wig20.csv
+
+Zaliczenie testu nie oznacza zysku: prowizje i spread nie są tu jeszcze liczone.
+
+## Czytnik konferencji (uczy się na bieżąco)
+
+- W chmurze: zaplanowane zadanie Claude według `czytnik/INSTRUKCJA.md`, dziennik w `czytnik/dziennik.csv`.
+- Na własnym komputerze, bez limitów Claude: zainstaluj Ollamę, potem
+
+      ollama pull qwen3:8b
+      pip install duckdb pandas numpy
+      python czytnik/lokalnie.py
+
+  Dziennik lokalny: `czytnik/dziennik_lokalny.csv`, raport: `czytnik/raport_lokalny.html`.
+
+Dane (`dane/`, `dane_usa/`) nie są w repozytorium; odtwarzają je skrypty `pobierz_*.py`.
