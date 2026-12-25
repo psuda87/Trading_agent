@@ -127,6 +127,15 @@ def sprawdzian(D, g, ktory):
     return dict(ktory=ktory, ic=float(ic.mean()), ic_znane=float(znane.mean()), przewaga=float(nad.mean() * 252 / g["H"] * 100), okresow=len(ic), p=p, prog=prog, zdany=bool(p < prog))
 
 
+def nie_usypiaj():
+    """Prosi Windows, zeby nie usypial komputera, dopoki ten program dziala. Ekran moze zgasnac, ustawienia sie nie zmieniaja."""
+    if os.name != "nt": return
+    import ctypes
+    ok = ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint(0x80000000 | 0x00000001))     # CONTINUOUS | SYSTEM_REQUIRED
+    print("Komputer nie usnie, dopoki trwa nauka." if ok else "UWAGA: nie udalo sie zablokowac usypiania.", flush=True)
+    (N / "nie_usypiaj.txt").write_text(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {'ok' if ok else 'blad'}")
+
+
 class Stan:
     def __init__(s, kat):
         s.kat = kat; kat.mkdir(exist_ok=True); s.p = kat / "stan.json"
@@ -203,6 +212,7 @@ td,th{{padding:7px 14px 7px 0;border-bottom:1px solid #ddd;text-align:left;verti
 if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("--rundy", type=int, default=0); a.add_argument("--otworz", action="store_true"); a = a.parse_args()
     print("Wczytuje dane...", flush=True); D, S = przygotuj(), Stan(N)
+    nie_usypiaj()
     print(f"Spolki: {len(D['spolki'])}, dane do nauki do {D['dni'][-1]:%Y-%m-%d}. Zatrzymanie: zamknij okno albo Ctrl+C.", flush=True)
     i = bledy = 0
     try:
