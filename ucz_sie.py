@@ -5,7 +5,7 @@ Jak unikamy oszukiwania samych siebie:
 - CWICZENIA: polowa spolek, lata 2013-2019. Tu agent probuje, co chce. W kazdej rundzie inny losowy podzial spolek.
 - SPRAWDZIAN: druga polowa spolek, od 2020 r., pod zmienionymi nazwami. Agent nie uzywa go do wyboru pomyslow. Kazde kolejne podejscie
   ma ostrzejszy prog, wiec szansa, ze przypadek kiedykolwiek zaliczy, wynosi najwyzej ok. 5%.
-- SEJF: ostatnie 500 sesji. Ten program odcina je na samym starcie."""
+- SEJF: notowania od 27.12.2024. Ten program odcina je na samym starcie."""
 import argparse, base64, datetime, hashlib, html, io, json, os, shutil, time
 from pathlib import Path
 import numpy as np
@@ -291,14 +291,21 @@ def ocen(D, g, ziarno):
     return dict(ic=float(ic.mean()), przewaga=float(nad.mean() * rok * 100), ocena=float(lata.mean() - .5 * lata.std()))
 
 
+def p_hac(x, opoznienia=3):
+    """Jednostronny test sredniej > 0, gdy sasiednie okresy sa do siebie podobne (Newey-West). Liczba opoznien ustalona z gory."""
+    x = np.asarray(x, float); n = len(x); e = x - x.mean(); v = e @ e / n + 2 * sum((1 - k / (opoznienia + 1)) * (e[k:] @ e[:-k]) / n for k in range(1, opoznienia + 1))
+    return float(stats.t.sf(x.mean() / np.sqrt(v / (n - 1)), n - 1)) if v > 0 else 1.
+
+
 def sprawdzian(D, g, ktory):
     """Obce spolki, pozniejsze lata, ukryte nazwy i przeskalowane kursy. Dla porownania: spolki i lata, na ktorych sie uczyl."""
     Q, gdzie = ukryj(D["P"], np.random.default_rng([11, ktory])); T = zbuduj(Q)
     ic, nad = przebieg(D, g, D["cw"], gdzie[D["spr"]], pd.Timestamp("2020-01-01"), D["dni"][-1], T=T)
     znane, _ = przebieg(D, g, D["cw"], D["cw"], CW_OD, CW_DO, zamroz=D["dni"].searchsorted(CW_DO))
-    p = max(float(stats.ttest_1samp(x, 0, alternative="greater").pvalue) for x in (ic, nad))        # trafnosc ORAZ przewaga po kosztach
+    # Trafnosc ORAZ przewaga po kosztach, w obu testach: zwyklym i uwzgledniajacym podobienstwo sasiednich okresow. Moze byc tylko ostrzej.
+    p = max(max(float(stats.ttest_1samp(x, 0, alternative="greater").pvalue), p_hac(x)) for x in (ic, nad))
     prog = .05 / (ktory * (ktory + 1))
-    return dict(ktory=ktory, ic=float(ic.mean()), ic_znane=float(znane.mean()), przewaga=float(nad.mean() * 252 / g["H"] * 100), okresow=len(ic), p=p, prog=prog, zdany=bool(p < prog))
+    return dict(ktory=ktory, ic=float(ic.mean()), ic_znane=float(znane.mean()), przewaga=float(nad.mean() * 252 / g["H"] * 100), okresow=len(ic), p=p, prog=prog, zdany=bool(p < prog), test="t+hac3", serie=[np.round(ic, 4).tolist(), np.round(nad, 5).tolist()])
 
 
 def nie_usypiaj():
@@ -375,7 +382,7 @@ def strona(S, D, odswiez=True):
     f = io.BytesIO(); fig.savefig(f, dpi=100); plt.close(fig)
     M, sp = d["mistrz"], d["sprawdziany"]
     if d["zdany"]: st = "<b>Agent zdał sprawdzian.</b> Następny krok to test na sejfie i prognozy na papierze, jeszcze nie prawdziwe pieniądze. Napisz do Claude."
-    elif sp: st = f"Podejścia do sprawdzianu: {len(sp)}, zdane: 0. Agent szuka dalej."
+    elif sp: st = f"Podejścia do sprawdzianu: {len(sp)}, zdane: 0 (w obecnej wersji {WERSJA}: {sum(w.get('wersja') == WERSJA for w in sp)} podejść). Agent szuka dalej."
     else: st = "Agent jeszcze nie podchodził do sprawdzianu. Najpierw musi mieć pomysł, który broni się w wielu próbach."
     wsp = "".join(f"<tr><td>{w['ktory']}<td>{w['kiedy']}<td>{pl(w['ic_znane'], 3)}<td>{pl(w['ic'], 3)}<td>{pl(w['przewaga'])}<td>{w['p']:.3f}<td>{w['prog']:.4f}<td>{'zdany' if w['zdany'] else 'niezdany'}<td class=u>{e(slowa(w['g']))}</tr>" for w in sp[::-1][:20]).replace("0.", "0,")
     wo = "".join(f"<tr><td>{w['runda']}<td>{w['rodzaj']}<td>{pl(w['ocena'], 2)}<td>{pl(w['przewaga'])}<td>{'tak' if w['lepszy'] else 'nie'}<td class=u>{e(slowa(w['g']))}</tr>" for w in d["ostatnie"])
@@ -394,7 +401,7 @@ td,th{{padding:7px 14px 7px 0;border-bottom:1px solid #ddd;text-align:left;verti
 <h2>Sprawdziany</h2><p>Test na ślepo: agent dostaje obce spółki i późniejsze lata, z ukrytymi nazwami i zmienionym poziomem kursów. Jeśli na znanych danych trafia, a na obcych nie, to tylko zapamiętał historię. Zdany, gdy „przypadek” jest mniejszy niż próg, a próg z każdym podejściem maleje.</p>{f'<div><table><tr><th>Nr<th>Kiedy<th>Dopasowanie do historii, na której się uczył<th>Trafność: obce, bez nazw<th>Przewaga na obcych, pkt proc. rocznie<th>Przypadek<th>Próg<th>Wynik<th>Pomysł</tr>{wsp}</table></div>' if sp else '<p>Brak.</p>'}
 <h2>Ostatnie eksperymenty</h2><div><table><tr><th>Runda<th>Rodzaj<th>Ocena<th>Przewaga rocznie, pkt proc.<th>Lepszy od mistrza<th>Pomysł</tr>{wo}</table></div>
 <h2>Co dotąd pomagało</h2><p>Średnia ocena eksperymentów, w których użyto danej informacji.</p><div><table><tr><th>Informacja<th>Eksperymenty<th>Średnia ocena</tr>{wc}</table></div>
-<p class=m>Na liście brakuje spółek przejętych i zbankrutowanych. Ostatnie 500 sesji jest odłożone i nie bierze udziału w nauce. To eksperyment, nie porada inwestycyjna.</p></body></html>"""
+<p class=m>Na liście brakuje spółek przejętych i zbankrutowanych. Notowania od 27.12.2024 są odłożone i nie biorą udziału w nauce. To eksperyment, nie porada inwestycyjna.</p></body></html>"""
     q = p.with_suffix(".tmp"); q.write_text(t, encoding="utf-8"); os.replace(q, p); return p
 
 

@@ -25,6 +25,22 @@ def test_3_sejf_nie_przesuwa_sie():
     assert b[R.sejf_od(b)] == R.SEJF_OD and b[T.uciecia(b, False)[-1] + T.HORYZONT] < R.SEJF_OD
 
 
+
+def test_4_brak_wyniku_to_nie_spadek():
+    n = np.nan; assert Q.czestosc(np.array([1, 1, -1, -1, n, n, n, n]), np.ones(8, bool)) == .5 and Q.czestosc(np.array([1.] * 4 + [-1.] * 4), np.ones(8, bool)) == .5
+
+
+def test_5_bloki_na_pelnym_kalendarzu():
+    k = np.arange(0, 401, 20); assert Q.bloki(np.array([0, 20, 400]), k).tolist() == [0, 0, 6]
+    r = np.random.default_rng(0).normal(0, 1, 21); a = Q.przedzial(r, k, k); assert a[0] < r.mean() < a[1] and np.isnan(Q.przedzial(np.ones(3), np.array([0, 20, 400]), k)).all()
+
+
+def test_6_hac_ostrzejszy_przy_podobnych_okresach():
+    r = np.random.default_rng(1); e = r.normal(0, 1, 4000); x = np.zeros(4000)
+    for i in range(1, 4000): x[i] = .6 * x[i - 1] + e[i]
+    zwykly, hac = (np.mean([f(x[i:i + 60]) < .05 for i in range(0, 3900, 10)]) for f in (lambda v: U.stats.ttest_1samp(v, 0, alternative="greater").pvalue, U.p_hac)); assert hac < zwykly
+
+
 if __name__ == "__main__":
     for n, f in list(globals().items()):
         if n.startswith("test_"): f(); print("OK  ", n)

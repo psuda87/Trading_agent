@@ -69,7 +69,7 @@ co działo się potem. Najlepsze sprawdza na innych spółkach i późniejszych 
 
 `python dywidendy.py` bada kurs wokół odcięcia dywidendy (USA): `raporty/dywidendy.html`. `pobierz_gpw.py` pobiera dywidendy i kursy z GPW, a `python dywidendy_gpw.py` robi z nich `raporty/dywidendy_gpw.html`.
 
-`python kierunek.py` osobno mierzy, czy agent umie przewidzieć sam wzrost lub spadek: `raporty/kierunek.html`.
+`python kierunek.py` osobno mierzy, czy agent umie przewidzieć sam wzrost lub spadek: `raporty/kierunek_v2.html`.
 
 Odpowiedź na audyt: [ODPOWIEDZ_CLAUDE.md](ODPOWIEDZ_CLAUDE.md). Testy: `python tests/test_p0.py` i `python tests/test_kierunek.py`.
 

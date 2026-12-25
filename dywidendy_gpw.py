@@ -34,9 +34,9 @@ def znane(c, a, D, ob, n):
     for s, x, zl, nz in D[["symbol", "date", "kwota", "spolka"]].itertuples(index=False):
         if s not in nr: continue
         e = int(np.searchsorted(d, x)); k, q = e - 1 - n, nr[s]
-        if k - 46 < 0 or e + n >= len(d) or not jest[k, q]: continue
+        if k - 46 < 0 or e >= len(d) or not jest[k, q]: continue
         def nad(p, y, kol=None): m = jest[p]; return 100 * (np.expm1(L[y, q] - L[p, q]) - np.expm1(L[y][m] - L[p][m]).mean())
-        W.append((s, nz, d[k], 100 * zl / c.iat[k, q], nad(k, e - 1), nad(k - 45, e - 46) if jest[k - 45, q] else np.nan, nad(e, e + n), 100 * np.expm1(L[e - 1, q] - L[k, q]), 100 * np.expm1(L[e - 1, nr[WIG]] - L[k, nr[WIG]])))
+        W.append((s, nz, d[k], 100 * zl / c.iat[k, q], nad(k, e - 1), nad(k - 45, e - 46) if jest[k - 45, q] else np.nan, nad(e, e + n) if e + n < len(d) else np.nan, 100 * np.expm1(L[e - 1, q] - L[k, q]), 100 * np.expm1(L[e - 1, nr[WIG]] - L[k, nr[WIG]])))
     return pd.DataFrame(W, columns=["symbol", "nazwa", "data", "stopa", "wynik", "kontrola", "po", "surowy", "wig"])
 
 
@@ -46,7 +46,7 @@ if __name__ == "__main__":
         E = znane(c, a, D, ob, n); E = E[E["stopa"].between(.3, 30)]
         for okres, m in (("2005-2015", E["data"] < "2016"), ("2016-2024", E["data"] >= "2016")):
             for nz, q in (("wszystkie", E["stopa"] > 0), ("do 3%", E["stopa"] < 3), ("3-6%", E["stopa"].between(3, 6)), ("powyżej 6%", E["stopa"] > 6)):
-                e = E[m & q]; k = e["kontrola"].dropna(); T.append((n, okres, nz, len(e), srednia(e["wynik"], e["data"]), float(k.mean()), 100 * float((e["wynik"] > KOSZT).mean()), float(e["surowy"].mean()), 100 * float((e["surowy"] > 0).mean()), srednia(e["po"], e["data"]), float(e["wynik"].median())))
+                e = E[m & q]; k = e["kontrola"].dropna(); T.append((n, okres, nz, len(e), srednia(e["wynik"], e["data"]), float(k.mean()), 100 * float((e["wynik"] > KOSZT).mean()), float(e["surowy"].mean()), 100 * float((e["surowy"] > 0).mean()), srednia(e["po"].dropna(), e["data"][e["po"].notna()]), float(e["wynik"].median())))
                 x = T[-1]; print(x[:4], np.round(x[4], 2), "kontrola", round(x[5], 2), "udane", round(x[6]), "| surowy", round(x[7], 2), round(x[8]), "% wzrostow | po", np.round(x[9], 2), "| mediana", round(x[10], 2))
     E = znane(c, a, D, ob, 20); g = E.groupby("nazwa")["wynik"].agg(["mean", "count"]).query("count>=8").sort_values("mean"); print(g.tail(8).round(2).to_string()); A, B = E[E["data"] < "2016"].groupby("symbol")["wynik"].agg(["mean", "count"]), E[E["data"] >= "2016"].groupby("symbol")["wynik"].agg(["mean", "count"])
     Z = A.add_suffix("1").join(B.add_suffix("2")).query("count1>=4 and count2>=4"); print("powtarzalnosc spolek", len(Z), round(Z["mean1"].corr(Z["mean2"], method="spearman"), 2))

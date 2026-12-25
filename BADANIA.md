@@ -26,4 +26,5 @@ wiadomości prasowych oraz spółek przejętych i zbankrutowanych.
 - Kurs przed dywidendą: spółki rosną ponad rynek w okresie przed odcięciem i oddają to później. (Hartzmark, Solomon 2013, The Dividend Month Premium)
 - Treść raportów: spółki, które zmieniają język raportów, wypadają potem gorzej. (Cohen, Malloy, Nguyen 2020, Lazy Prices, https://www.nber.org/papers/w25084)
 - Wymyślanie wskaźników przez komputer: AlphaGen (https://arxiv.org/abs/2306.12964). U nas prostsza wersja: działania na dwóch informacjach.
-- Zakupy akcji przez zarząd (formularz 4) i krótka sprzedaż: obiecujące, na razie bez wygodnego darmowego źródła wstecz do 2013 r.
+- Zakupy akcji przez zarząd (formularz 4): SEC udostępnia darmowe zbiory kwartalne od 2006 r. Liczyć od dnia ujawnienia, tylko zakupy rynkowe.
+- Krótka sprzedaż: na razie bez wygodnego darmowego źródła wstecz do 2013 r.
