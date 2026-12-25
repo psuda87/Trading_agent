@@ -60,8 +60,8 @@ def cechy(P):
 
 
 def wynik_przyszly(P):
-    a = P["adj"].ffill(limit=5)
-    return a.shift(-H - 1) / a.shift(-1) - 1            # kupno dopiero na nastepnej sesji
+    a = P["adj"]                                        # kupno na nastepnej sesji; gdy notowania sie urywaja, ostatni znany kurs
+    return a.ffill().shift(-H - 1) / a.shift(-1) - 1
 
 
 def naucz_i_ocen(X, y, Xt):
@@ -99,21 +99,23 @@ def oceny(P, sejf=False, etap=None):
     return testy, W, Y
 
 
-def ocen(testy, W, Y):
+def ocen(testy, W, Y, jest=None, slad=None):
+    """Sklad wybieramy z danych dnia decyzji (`jest`: spolka notowana), a dopiero potem rozliczamy. Brak wejscia = zwrot 0."""
+    jest = np.ones(Y.shape, bool) if jest is None else np.asarray(jest)
     y, rng = Y.to_numpy(), np.random.default_rng(0)
     los = rng.integers(0, len(testy), (4000, len(testy)))
     tab, serie = [], {}
     for nazwa, w in W.items():
         ic, nad, zwrot, sr, poprz = [], [], [], [], {}
         for j in testy:
-            ok = np.isfinite(y[j]) & np.isfinite(w[j])
-            i = np.flatnonzero(ok)
-            ic.append(np.corrcoef(pd.Series(w[j][i]).rank(), pd.Series(y[j][i]).rank())[0, 1])
+            i = np.flatnonzero(jest[j] & np.isfinite(w[j])); y0 = np.nan_to_num(y[j]); f = i[np.isfinite(y[j][i])]
+            ic.append(np.corrcoef(pd.Series(w[j][f]).rank(), pd.Series(y[j][f]).rank())[0, 1])
             top = i[np.argsort(-w[j][i], kind="stable")[:max(1, len(i) // 5)]]
             nowe = {k: 1 / len(top) for k in top}
+            if slad is not None and nazwa == "Agent": slad.append(top.tolist())
             obrot = sum(abs(nowe.get(k, 0) - poprz.get(k, 0)) for k in {*nowe, *poprz})
             poprz = nowe
-            sr.append(np.nanmean(y[j])); zwrot.append(y[j][top].mean() - KOSZT * obrot); nad.append(zwrot[-1] - sr[-1])
+            sr.append(y0[jest[j]].mean()); zwrot.append(y0[top].mean() - KOSZT * obrot); nad.append(zwrot[-1] - sr[-1])
         ic, nad = np.array(ic), np.array(nad)
         q = lambda x: np.quantile(x[los].mean(1), [.025, .975])
         (a, b), (c, d) = q(ic), q(nad) * 252 / H * 100
@@ -161,6 +163,6 @@ if __name__ == "__main__":
         with open(KATALOG / "sejf_uzycia.txt", "a", encoding="utf-8") as f:
             f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} ranking\n")
     testy, W, Y = oceny(P, a.sejf)
-    t, serie, ok = ocen(testy, W, Y)
+    t, serie, ok = ocen(testy, W, Y, P["close"].notna())
     print(f"{'ZALICZONE' if ok else 'NIEZALICZONE'}: {Y.shape[1]} spolek, {len(testy)} okresow, {Y.index[testy[0]]:%Y-%m-%d} do {Y.index[testy[-1]]:%Y-%m-%d}")
     print(t.round(3).to_string()); print("Raport:", raport(testy, t, serie, ok, Y.index, Y.shape[1], a.sejf))
