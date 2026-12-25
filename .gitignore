@@ -7,3 +7,6 @@ dane_usa/
 czytnik/teksty/
 czytnik/oceny.json
 czytnik/kursy.csv
+.venv/
+log.txt
+model.txt

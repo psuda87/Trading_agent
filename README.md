@@ -34,7 +34,9 @@ Zaliczenie testu nie oznacza zysku: prowizje i spread nie są tu jeszcze liczone
 ## Czytnik konferencji (uczy się na bieżąco)
 
 - W chmurze: zaplanowane zadanie Claude według `czytnik/INSTRUKCJA.md`, dziennik w `czytnik/dziennik.csv`.
-- Na własnym komputerze, bez limitów Claude: zainstaluj Ollamę, potem
+- Na Windowsie, bez limitów Claude: kliknij dwukrotnie `START.bat`. Zainstaluje, czego brakuje, i zapyta o codzienną pracę w tle
+  (wyłączysz ją w Harmonogramie zadań, pozycja `Trading_agent`).
+- Ręcznie, na dowolnym systemie: zainstaluj Ollamę, potem
 
       ollama pull qwen3:8b
       pip install duckdb pandas numpy
