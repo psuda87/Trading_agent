@@ -204,10 +204,18 @@ if __name__ == "__main__":
     a = argparse.ArgumentParser(); a.add_argument("--rundy", type=int, default=0); a.add_argument("--otworz", action="store_true"); a = a.parse_args()
     print("Wczytuje dane...", flush=True); D, S = przygotuj(), Stan(N)
     print(f"Spolki: {len(D['spolki'])}, dane do nauki do {D['dni'][-1]:%Y-%m-%d}. Zatrzymanie: zamknij okno albo Ctrl+C.", flush=True)
-    i = 0
+    i = bledy = 0
     try:
         while not a.rundy or i < a.rundy:
-            m, zm = runda(D, S); S.zapisz(); i += 1; d = S.d; p = strona(S, D)
+            kopia = json.dumps(S.d, ensure_ascii=False)
+            try:
+                m, zm = runda(D, S); bledy = 0
+            except Exception as e:                            # jedna nieudana runda nie konczy nauki
+                r = S.d["runda"]; S.d = json.loads(kopia); S.d["runda"] = r; bledy += 1
+                print(f"Runda {r}: blad {type(e).__name__}: {e}", flush=True)
+                if bledy >= 5: raise
+                continue
+            S.zapisz(); i += 1; d = S.d; p = strona(S, D)
             print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, sprawdziany {len(d['sprawdziany'])}{', ZDANY!' if d['zdany'] else ''}", flush=True)
             if i == 1 and a.otworz:
                 import webbrowser; webbrowser.open(p.as_uri())

@@ -3,10 +3,10 @@ title Nauka agenta
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (echo Najpierw uruchom START.bat & pause & exit /b 1)
 set PYTHONUTF8=1
-".venv\Scripts\python.exe" -c "import lightgbm, scipy, matplotlib, pandas" 2>nul
+".venv\Scripts\python.exe" -c "import lightgbm, sklearn, scipy, matplotlib, pandas" 2>nul
 if errorlevel 1 (
   echo Instaluje biblioteki do nauki, tylko za pierwszym razem...
-  ".venv\Scripts\python.exe" -m pip install --quiet lightgbm scipy matplotlib pyarrow
+  ".venv\Scripts\python.exe" -m pip install --quiet lightgbm scikit-learn scipy matplotlib pyarrow
   if errorlevel 1 (echo Nie udalo sie zainstalowac bibliotek. & pause & exit /b 1)
 )
 if not exist "dane_usa\*.csv" (
