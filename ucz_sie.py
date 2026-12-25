@@ -237,12 +237,15 @@ if __name__ == "__main__":
     i = bledy = 0
     try:
         while not a.rundy or i < a.rundy:
+            if (N / "restart.txt").exists():                 # sygnal: wgrano nowa wersje programu albo danych
+                (N / "restart.txt").replace(N / "restart_ostatni.txt"); raise SystemExit(3)
             kopia = json.dumps(S.d, ensure_ascii=False)
             try:
                 m, zm = runda(D, S); bledy = 0
             except Exception as e:                            # jedna nieudana runda nie konczy nauki
                 r = S.d["runda"]; S.d = json.loads(kopia); S.d["runda"] = r; bledy += 1
                 print(f"Runda {r}: blad {type(e).__name__}: {e}", flush=True)
+                with open(N / "bledy.txt", "a", encoding="utf-8") as f: f.write(f"{datetime.datetime.now():%Y-%m-%d %H:%M} runda {r}: {type(e).__name__}: {e}\n")
                 if bledy >= 5: raise
                 continue
             S.zapisz(); i += 1; d = S.d; p = strona(S, D)

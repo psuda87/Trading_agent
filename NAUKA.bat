@@ -15,7 +15,16 @@ if not exist "dane_usa\*.csv" (
 )
 if not exist "otoczenie.csv" ".venv\Scripts\python.exe" pobierz_otoczenie.py
 echo Agent uczy sie, dopoki to okno jest otwarte. Postep: raporty\nauka.html
-start "" /b /wait /low ".venv\Scripts\python.exe" ucz_sie.py --otworz
-echo.
-echo Nauka zostala przerwana. Postep jest zapisany, NAUKA.bat wznowi prace.
+set OTWORZ=--otworz
+:petla
+start "" /b /wait /low ".venv\Scripts\python.exe" ucz_sie.py %OTWORZ%
+set KOD=%errorlevel%
+set OTWORZ=
+if "%KOD%"=="0" goto koniec
+if "%KOD%"=="3" (echo Wczytuje nowa wersje... & goto petla)
+echo Blad, kod %KOD%. Ponowna proba za minute...
+timeout /t 60 /nobreak >nul
+goto petla
+:koniec
+echo Nauka zatrzymana. Postep jest zapisany, NAUKA.bat wznowi prace.
 pause
