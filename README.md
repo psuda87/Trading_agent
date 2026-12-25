@@ -57,3 +57,5 @@ to wyjaśnienie po fakcie, nie prognoza.
 Kliknij `NAUKA.bat`. Dopóki okno jest otwarte, `ucz_sie.py` wymyśla eksperymenty z danych technicznych i fundamentalnych, sprawdza je
 na losowych podziałach spółek, poprawia najlepszy i próbuje dalej. Po ponownym uruchomieniu wznawia pracę. Postęp: `raporty/nauka.html`.
 Dobry pomysł podchodzi do sprawdzianu na ślepo: obce spółki, późniejsze lata, ukryte nazwy. Ostatnie 500 sesji zostaje w sejfie.
+
+`pobierz_otoczenie.py` pobiera VIX i rentowności obligacji (FRED) oraz kurs USD/PLN (NBP). Koszty transakcji w nauce rosną razem z VIX.

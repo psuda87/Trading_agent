@@ -13,6 +13,7 @@ if not exist "dane_usa\*.csv" (
   echo Pobieram dane spolek, ok. 15 minut...
   ".venv\Scripts\python.exe" pobierz_spolki.py 300
 )
+if not exist "otoczenie.csv" ".venv\Scripts\python.exe" pobierz_otoczenie.py
 echo Agent uczy sie, dopoki to okno jest otwarte. Postep: raporty\nauka.html
 start "" /b /wait /low ".venv\Scripts\python.exe" ucz_sie.py --otworz
 echo.

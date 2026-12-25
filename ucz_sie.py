@@ -22,7 +22,10 @@ OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok":
         "od_sredniej_200": "odległość od średniej 200", "obrot": "wzrost obrotów", "rsi_14": "RSI", "macd": "MACD", "bollinger": "wstęga Bollingera", "od_dolka": "odległość od dołka",
         "najlepszy_dzien": "największy skok w miesiącu", "beta": "wrażliwość na rynek", "wahania_teraz": "zmiana zmienności", "zysk_do_ceny": "zysk do ceny", "gotowka_do_ceny": "gotówka do ceny",
         "wzrost_przychodow": "wzrost przychodów", "wzrost_zysku": "wzrost zysku", "zmiana_marzy": "zmiana marży", "reakcja_na_raport": "reakcja na raport", "dni_od_raportu": "dni od raportu",
-        "taniej_niz_zwykle": "taniej niż zwykle", "przyspieszenie_zysku": "przyspieszenie zysku", "przyspieszenie_przychodow": "przyspieszenie przychodów", "jakosc_zysku": "gotówka względem zysku"}
+        "taniej_niz_zwykle": "taniej niż zwykle", "przyspieszenie_zysku": "przyspieszenie zysku", "przyspieszenie_przychodow": "przyspieszenie przychodów", "jakosc_zysku": "gotówka względem zysku",
+        "wrazliwosc_vix": "wrażliwość na strach (VIX)", "wrazliwosc_stopy": "wrażliwość na stopy procentowe", "wrazliwosc_dolar": "wrażliwość na dolara",
+        "o_vix": "poziom VIX", "o_vix_zmiana": "zmiana VIX", "o_stopy_zmiana": "zmiana stóp procentowych", "o_krzywa": "stopy długie minus krótkie", "o_dolar_zmiana": "zmiana kursu USD/PLN"}
+WERSJA = 2                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
 
 
 def przygotuj(P=None):
@@ -49,6 +52,20 @@ def zbuduj(P):
          "taniej_niz_zwykle": ep - ep.rolling(750, min_periods=250).mean(), "przyspieszenie_zysku": P["wzrost_zysku"] - P["wzrost_zysku"].shift(63),
          "przyspieszenie_przychodow": P["wzrost_przychodow"] - P["wzrost_przychodow"].shift(63), "jakosc_zysku": (P["gotowka_akcja"] - P["zysk_akcja"]) / P["close"]}
     F.update({k: v.round(10).where(jest).rank(axis=1, pct=True) - .5 for k, v in X.items()})
+    # Otoczenie rynku, opoznione o sesje, bo dane z danego dnia sa publikowane pozniej.
+    p = K / "otoczenie.csv"
+    if not p.exists(): raise SystemExit("Brak otoczenie.csv. Uruchom najpierw: python pobierz_otoczenie.py")
+    dni = P["close"].index
+    E = pd.read_csv(p, parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
+    lv, st, us = np.log(E["vix"]), E["r10"], np.log(E["usdpln"])
+    for k, z in (("wrazliwosc_vix", lv.diff()), ("wrazliwosc_stopy", st.diff()), ("wrazliwosc_dolar", us.diff())):
+        rr = r.shift(1); wr = rr.rolling(250, min_periods=120).cov(z).div(z.rolling(250, min_periods=120).var(), axis=0)
+        F[k] = wr.round(10).where(jest).rank(axis=1, pct=True) - .5
+    # Te wartosci sa jednakowe dla wszystkich spolek: mowia modelowi, jaki jest rynek, a nie ktora spolka lepsza.
+    for k, z in (("o_vix", lv), ("o_vix_zmiana", lv - lv.shift(20)), ("o_stopy_zmiana", st - st.shift(60)), ("o_krzywa", E["r10"] - E["r2"]), ("o_dolar_zmiana", us - us.shift(60))):
+        q = z.rolling(750, min_periods=250).rank(pct=True) - .5
+        F[k] = pd.DataFrame(np.repeat(q.to_numpy()[:, None], c.shape[1], 1), index=dni, columns=c.columns)
+    koszt = (R.KOSZT * (E["vix"] / 20).clip(1, 3)).fillna(R.KOSZT).to_numpy()      # nerwowy rynek = szerszy spread i wiekszy poslizg
     nazwy = list(OPIS)
     a = P["adj"].ffill(limit=5)
     Y = {h: (a.shift(-h - 1) / a.shift(-1) - 1).to_numpy() for h in (5, 20, 60)}
@@ -56,7 +73,7 @@ def zbuduj(P):
     sp = np.array(P["close"].columns)
     kol = np.random.default_rng(2026).permutation(len(sp))            # staly podzial spolek
     return dict(dni=P["close"].index, X=np.stack([F[k].to_numpy(np.float32) for k in nazwy], -1), nazwy=nazwy, Y=Y, C=C,
-                cw=np.sort(kol[:len(sp) // 2]), spr=np.sort(kol[len(sp) // 2:]), spolki=sp, P=P)
+                cw=np.sort(kol[:len(sp) // 2]), spr=np.sort(kol[len(sp) // 2:]), spolki=sp, P=P, koszt=koszt)
 
 
 def losowy(rng, nazwy):
@@ -100,11 +117,11 @@ def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None):
                                   reg_lambda=100 * g["hamulec"], random_state=0, n_jobs=WATKI, verbose=-1).fit(X, y); p = m.predict(Xt)
         for j, q in zip(B, p.reshape(len(B), -1)):
             z = T["Y"][H][j, test]; s = np.flatnonzero(np.isfinite(z))
-            if len(s) < 10 or np.ptp(q[s]) == 0: ic.append(0.); nad.append(0.); continue
+            if len(s) < 10 or np.ptp(q[s]) == 0: ic.append(0.); nad.append(-2 * T["koszt"][j]); continue       # brak wskazania to nie wynik
             ic.append(np.corrcoef(stats.rankdata(q[s]), stats.rankdata(z[s]))[0, 1])
             top = s[np.argsort(-q[s], kind="stable")[:max(1, len(s) // 5)]]; nowe = {int(u): 1 / len(top) for u in top}
             obrot = sum(abs(nowe.get(u, 0) - poprz.get(u, 0)) for u in {*nowe, *poprz}); poprz = nowe
-            nad.append(z[top].mean() - R.KOSZT * obrot - z[s].mean())
+            nad.append(z[top].mean() - T["koszt"][j] * obrot - z[s].mean())
     return np.array(ic), np.array(nad)
 
 
@@ -140,6 +157,9 @@ class Stan:
     def __init__(s, kat):
         s.kat = kat; kat.mkdir(exist_ok=True); s.p = kat / "stan.json"
         s.d = json.loads(s.p.read_text(encoding="utf-8")) if s.p.exists() else dict(runda=0, proby=0, sekundy=0, mistrz=None, historia=[], sprawdziany=[], ostatnie=[], cechy={}, zdany=None)
+        if s.d.get("wersja") != WERSJA:
+            s.d["wersja"] = WERSJA; s.d["cechy"] = {}
+            if s.d["mistrz"]: s.d["mistrz"].update(oceny=[], od=s.d["runda"], sprawdzony=False)
     def zapisz(s):
         t = s.p.with_suffix(".tmp"); t.write_text(json.dumps(s.d, ensure_ascii=False), encoding="utf-8"); os.replace(t, s.p)
 
