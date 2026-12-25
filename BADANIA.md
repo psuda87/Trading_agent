@@ -21,3 +21,9 @@
 
 **Czego nie mamy**: prognoz analityków, krótkiej sprzedaży, danych z opcji (płatne lub bez darmowej historii),
 wiadomości prasowych oraz spółek przejętych i zbankrutowanych.
+
+**Dopisane 25.12, wieczór**
+- Kurs przed dywidendą: spółki rosną ponad rynek w okresie przed odcięciem i oddają to później. (Hartzmark, Solomon 2013, The Dividend Month Premium)
+- Treść raportów: spółki, które zmieniają język raportów, wypadają potem gorzej. (Cohen, Malloy, Nguyen 2020, Lazy Prices, https://www.nber.org/papers/w25084)
+- Wymyślanie wskaźników przez komputer: AlphaGen (https://arxiv.org/abs/2306.12964). U nas prostsza wersja: działania na dwóch informacjach.
+- Zakupy akcji przez zarząd (formularz 4) i krótka sprzedaż: obiecujące, na razie bez wygodnego darmowego źródła wstecz do 2013 r.

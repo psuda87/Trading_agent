@@ -16,6 +16,7 @@ if not exist "dane_usa\*.csv" (
 if not exist "otoczenie.csv" ".venv\Scripts\python.exe" pobierz_otoczenie.py
 if not exist "dane_dodatkowe.csv" ".venv\Scripts\python.exe" pobierz_wiecej.py
 if not exist "swiece.parquet" ".venv\Scripts\python.exe" pobierz_swiece.py
+if not exist "tekst.csv" ".venv\Scripts\python.exe" pobierz_tekst.py
 echo Agent uczy sie, dopoki to okno jest otwarte. Postep: raporty\nauka.html
 set OTWORZ=--otworz
 :petla

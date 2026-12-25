@@ -64,3 +64,9 @@ Dobry pomysł podchodzi do sprawdzianu na ślepo: obce spółki, późniejsze la
 
 `KLUCZ.bat` (`klucz.py`) zamienia fragment wykresu na jeden z 20 kształtów, dokłada stan wskaźników i sprawdza ok. 1,3 mln połączeń z tym,
 co działo się potem. Najlepsze sprawdza na innych spółkach i późniejszych latach oraz porównuje z przypadkiem. Wynik: `raporty/klucz.html`.
+
+## Dywidendy
+
+`python dywidendy.py` bada kurs wokół odcięcia dywidendy (USA): `raporty/dywidendy.html`. `pobierz_gpw.py` pobiera dywidendy i kursy z GPW.
+
+Nauka zapamiętuje 20 najlepszych pomysłów (galeria w `nauka/stan.json`), łączy je i wymyśla własne wskaźniki.
