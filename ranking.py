@@ -56,7 +56,7 @@ def cechy(P):
     wzgl = r.sub(r.mean(axis=1), axis=0).rolling(3).sum()
     F["reakcja_na_raport"] = wzgl.where(nowy.shift(2, fill_value=False)).ffill(limit=80)
     jest = P["close"].notna()
-    return {k: (v.where(jest).rank(axis=1, pct=True) - 0.5) for k, v in F.items()}      # miejsce wsrod spolek tego dnia
+    return {k: (v.round(10).where(jest).rank(axis=1, pct=True) - 0.5) for k, v in F.items()}      # miejsce wsrod spolek tego dnia
 
 
 def wynik_przyszly(P):

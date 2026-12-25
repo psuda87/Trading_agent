@@ -1,0 +1,215 @@
+"""Agent uczy sie bez przerwy: eksperyment, sprawdzenie, poprawka, nastepny.  Uzycie: python ucz_sie.py [--rundy N]
+Dziala offline na danych z dane_usa. Zatrzymanie: zamknij okno. Po ponownym starcie wraca do przerwanej nauki.
+
+Jak unikamy oszukiwania samych siebie:
+- CWICZENIA: polowa spolek, lata 2013-2019. Tu agent probuje, co chce. W kazdej rundzie inny losowy podzial spolek.
+- SPRAWDZIAN: druga polowa spolek, od 2020 r., pod zmienionymi nazwami. Agent nie uzywa go do wyboru pomyslow. Kazde kolejne podejscie
+  ma ostrzejszy prog, wiec szansa, ze przypadek kiedykolwiek zaliczy, wynosi najwyzej ok. 5%.
+- SEJF: ostatnie 500 sesji. Ten program odcina je na samym starcie."""
+import argparse, base64, datetime, html, io, json, os, time
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import lightgbm as lgb
+from scipy import stats
+import ranking as R                                   # blokuje tez siec
+
+K = Path(__file__).parent
+N = K / "nauka"
+CW_OD, CW_DO = pd.Timestamp("2013-01-01"), pd.Timestamp("2019-12-31")
+WATKI = max(1, (os.cpu_count() or 4) // 2)
+OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok": "trend roczny", "tydzien": "ostatni tydzień", "zmiennosc": "zmienność", "od_szczytu": "odległość od szczytu",
+        "od_sredniej_200": "odległość od średniej 200", "obrot": "wzrost obrotów", "rsi_14": "RSI", "macd": "MACD", "bollinger": "wstęga Bollingera", "od_dolka": "odległość od dołka",
+        "najlepszy_dzien": "największy skok w miesiącu", "beta": "wrażliwość na rynek", "wahania_teraz": "zmiana zmienności", "zysk_do_ceny": "zysk do ceny", "gotowka_do_ceny": "gotówka do ceny",
+        "wzrost_przychodow": "wzrost przychodów", "wzrost_zysku": "wzrost zysku", "zmiana_marzy": "zmiana marży", "reakcja_na_raport": "reakcja na raport", "dni_od_raportu": "dni od raportu",
+        "taniej_niz_zwykle": "taniej niż zwykle", "przyspieszenie_zysku": "przyspieszenie zysku", "przyspieszenie_przychodow": "przyspieszenie przychodów", "jakosc_zysku": "gotówka względem zysku"}
+
+
+def przygotuj(P=None):
+    P = P or R.wczytaj()
+    return zbuduj({k: v.iloc[:-R.SEJF] for k, v in P.items()})        # sejf odcinamy, zanim policzymy cokolwiek
+
+
+def ukryj(P, rng):
+    """Test na slepo: spolki w innej kolejnosci, pod numerami zamiast nazw, z kursem pomnozonym przez losowa liczbe."""
+    n = P["close"].shape[1]; kol = rng.permutation(n); skala = np.exp(rng.uniform(-2, 2, n)); nowe = [f"Spolka {i + 1:03d}" for i in range(n)]
+    Q = {}
+    for k, v in P.items():
+        v = v.iloc[:, kol]; v = v * skala if k in ("close", "adj", "zysk_akcja", "gotowka_akcja") else v.copy(); v.columns = nowe; Q[k] = v
+    return Q, np.argsort(kol)                                           # gdzie trafila spolka o dawnym numerze
+
+
+def zbuduj(P):
+    F = R.cechy(P)
+    c = np.log(P["adj"]); r = c.diff(); rynek = r.mean(axis=1); jest = P["close"].notna()
+    ep = P["zysk_akcja"] / P["close"]
+    X = {"macd": (lambda m: (m - m.ewm(span=9).mean()) / r.rolling(60).std())(c.ewm(span=12).mean() - c.ewm(span=26).mean()),
+         "bollinger": (c - c.rolling(20).mean()) / c.rolling(20).std(), "od_dolka": c - c.rolling(252).min(), "najlepszy_dzien": r.rolling(20).max(),
+         "beta": r.rolling(120).cov(rynek).div(rynek.rolling(120).var(), axis=0), "wahania_teraz": r.rolling(20).std() / r.rolling(120).std(),
+         "taniej_niz_zwykle": ep - ep.rolling(750, min_periods=250).mean(), "przyspieszenie_zysku": P["wzrost_zysku"] - P["wzrost_zysku"].shift(63),
+         "przyspieszenie_przychodow": P["wzrost_przychodow"] - P["wzrost_przychodow"].shift(63), "jakosc_zysku": (P["gotowka_akcja"] - P["zysk_akcja"]) / P["close"]}
+    F.update({k: v.round(10).where(jest).rank(axis=1, pct=True) - .5 for k, v in X.items()})
+    nazwy = list(OPIS)
+    a = P["adj"].ffill(limit=5)
+    Y = {h: (a.shift(-h - 1) / a.shift(-1) - 1).to_numpy() for h in (5, 20, 60)}
+    C = {h: (pd.DataFrame(y).rank(axis=1, pct=True) - .5).to_numpy(np.float32) for h, y in Y.items()}
+    sp = np.array(P["close"].columns)
+    kol = np.random.default_rng(2026).permutation(len(sp))            # staly podzial spolek
+    return dict(dni=P["close"].index, X=np.stack([F[k].to_numpy(np.float32) for k in nazwy], -1), nazwy=nazwy, Y=Y, C=C,
+                cw=np.sort(kol[:len(sp) // 2]), spr=np.sort(kol[len(sp) // 2:]), spolki=sp, P=P)
+
+
+def losowy(rng, nazwy):
+    return dict(cechy=sorted(rng.choice(nazwy, int(rng.integers(3, 13)), replace=False).tolist()), H=int(rng.choice([5, 20, 60])),
+                model=str(rng.choice(["liniowy", "drzewa"])), lata=int(rng.choice([3, 5, 99])), hamulec=float(rng.choice([.01, .1, 1.])),
+                liscie=int(rng.choice([4, 8, 16])), drzewa=int(rng.choice([60, 150, 300])))
+
+
+def zmien(g, rng, nazwy):
+    """Poprawka mistrza: jedna lub dwie zmiany."""
+    n = json.loads(json.dumps(g)); swiezy = losowy(rng, nazwy)
+    for _ in range(int(rng.integers(1, 3))):
+        co = rng.choice(["dodaj", "usun", "zamien", "param"], p=[.3, .3, .2, .2]); poza = [x for x in nazwy if x not in n["cechy"]]
+        if co in ("usun", "zamien") and len(n["cechy"]) > 2: n["cechy"].remove(rng.choice(n["cechy"]))
+        if co in ("dodaj", "zamien") and poza: n["cechy"].append(str(rng.choice(poza)))
+        if co == "param":
+            p = str(rng.choice(["H", "model", "lata", "hamulec", "liscie", "drzewa"])); n[p] = swiezy[p]
+    n["cechy"] = sorted(n["cechy"])
+    return n
+
+
+def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None):
+    """T: osobne dane do sprawdzenia (np. z ukrytymi nazwami). zamroz: ucz tylko do tej daty, a potem niczego nie zmieniaj.
+    Uczy na spolkach `ucz`, sprawdza na `test`; co rok nowy trening, tylko na znanej wtedy przeszlosci."""
+    H, k = g["H"], [D["nazwy"].index(x) for x in g["cechy"]]
+    n = len(D["dni"]); a, b = D["dni"].searchsorted(od), min(D["dni"].searchsorted(do), n - H - 2)
+    testy = np.arange(a, b + 1, H); T = T or D
+    if not len(testy): return np.array([]), np.array([])
+    pierwszy = D["dni"].searchsorted(R.START_NAUKI); ic, nad, poprz = [], [], {}
+    blok = max(1, 252 // H)
+    for i in range(0, len(testy), blok):
+        t = np.arange(max(pierwszy, testy[i] - 252 * g["lata"]), testy[i] - H, 5)      # wynik kazdego przykladu juz znany
+        if zamroz is not None: t = np.arange(max(pierwszy, zamroz - 252 * g["lata"]), zamroz - H, 5)
+        X, y = D["X"][np.ix_(t, ucz, k)].reshape(-1, len(k)), D["C"][H][np.ix_(t, ucz)].ravel()
+        ok = np.isfinite(y); X, y = X[ok], y[ok]
+        B = testy[i:i + blok]; Xt = T["X"][np.ix_(B, test, k)].reshape(-1, len(k))
+        if g["model"] == "liniowy":
+            X0 = np.nan_to_num(X); w = np.linalg.solve(X0.T @ X0 + g["hamulec"] * len(X0) * .083 * np.eye(len(k)), X0.T @ y); p = np.nan_to_num(Xt) @ w
+        else:
+            m = lgb.LGBMRegressor(n_estimators=g["drzewa"], learning_rate=.03, num_leaves=g["liscie"], min_child_samples=300, subsample=.7, subsample_freq=1, colsample_bytree=.7,
+                                  reg_lambda=100 * g["hamulec"], random_state=0, n_jobs=WATKI, verbose=-1).fit(X, y); p = m.predict(Xt)
+        for j, q in zip(B, p.reshape(len(B), -1)):
+            z = T["Y"][H][j, test]; s = np.flatnonzero(np.isfinite(z))
+            if len(s) < 10 or np.ptp(q[s]) == 0: ic.append(0.); nad.append(0.); continue
+            ic.append(np.corrcoef(stats.rankdata(q[s]), stats.rankdata(z[s]))[0, 1])
+            top = s[np.argsort(-q[s], kind="stable")[:max(1, len(s) // 5)]]; nowe = {int(u): 1 / len(top) for u in top}
+            obrot = sum(abs(nowe.get(u, 0) - poprz.get(u, 0)) for u in {*nowe, *poprz}); poprz = nowe
+            nad.append(z[top].mean() - R.KOSZT * obrot - z[s].mean())
+    return np.array(ic), np.array(nad)
+
+
+def ocen(D, g, ziarno):
+    """Cwiczenia na losowym podziale spolek. Ocena: przewaga po kosztach podzielona przez jej wahania (w skali roku)."""
+    kol = np.random.default_rng(ziarno).permutation(D["cw"]); pol = len(kol) // 2; ic, nad = [], []
+    for u, t in ((kol[:pol], kol[pol:]), (kol[pol:], kol[:pol])):
+        a, b = przebieg(D, g, np.sort(u), np.sort(t), CW_OD, CW_DO); ic.append(a); nad.append(b)
+    ic, nad = np.mean(ic, 0), np.mean(nad, 0); rok = 252 / g["H"]
+    return dict(ic=float(ic.mean()), przewaga=float(nad.mean() * rok * 100), ocena=float(nad.mean() / (nad.std() + 1e-9) * rok ** .5))
+
+
+def sprawdzian(D, g, ktory):
+    """Obce spolki, pozniejsze lata, ukryte nazwy i przeskalowane kursy. Dla porownania: spolki i lata, na ktorych sie uczyl."""
+    Q, gdzie = ukryj(D["P"], np.random.default_rng([11, ktory])); T = zbuduj(Q)
+    ic, nad = przebieg(D, g, D["cw"], gdzie[D["spr"]], pd.Timestamp("2020-01-01"), D["dni"][-1], T=T)
+    znane, _ = przebieg(D, g, D["cw"], D["cw"], CW_OD, CW_DO, zamroz=D["dni"].searchsorted(CW_DO))
+    p = max(float(stats.ttest_1samp(x, 0, alternative="greater").pvalue) for x in (ic, nad))        # trafnosc ORAZ przewaga po kosztach
+    prog = .05 / (ktory * (ktory + 1))
+    return dict(ktory=ktory, ic=float(ic.mean()), ic_znane=float(znane.mean()), przewaga=float(nad.mean() * 252 / g["H"] * 100), okresow=len(ic), p=p, prog=prog, zdany=bool(p < prog))
+
+
+class Stan:
+    def __init__(s, kat):
+        s.kat = kat; kat.mkdir(exist_ok=True); s.p = kat / "stan.json"
+        s.d = json.loads(s.p.read_text(encoding="utf-8")) if s.p.exists() else dict(runda=0, proby=0, sekundy=0, mistrz=None, historia=[], sprawdziany=[], ostatnie=[], cechy={}, zdany=None)
+    def zapisz(s):
+        t = s.p.with_suffix(".tmp"); t.write_text(json.dumps(s.d, ensure_ascii=False), encoding="utf-8"); os.replace(t, s.p)
+
+
+def runda(D, S, ile=6):
+    d = S.d; d["runda"] += 1; r = d["runda"]; rng = np.random.default_rng([7, r]); t0 = time.time()
+    if d["mistrz"] is None:
+        g = losowy(rng, D["nazwy"]); d["mistrz"] = dict(g=g, oceny=[], od=r, sprawdzony=False)
+    M = d["mistrz"]; m = ocen(D, M["g"], r); M["oceny"].append(m["ocena"])         # mistrz broni tytulu na nowym podziale spolek
+    pr = []
+    for i in range(ile):
+        nowy = i >= ile - 2; g = losowy(rng, D["nazwy"]) if nowy else zmien(M["g"], rng, D["nazwy"])
+        if g == M["g"]: continue
+        w = ocen(D, g, r); d["proby"] += 1; pr.append((w["ocena"], g, w))
+        for c in g["cechy"]:
+            x = d["cechy"].setdefault(c, [0, 0.]); x[0] += 1; x[1] += w["ocena"]
+        d["ostatnie"] = ([dict(runda=r, g=g, **w, rodzaj="nowy pomysł" if nowy else "poprawka", lepszy=w["ocena"] > m["ocena"])] + d["ostatnie"])[:12]
+    naj = max(pr, key=lambda x: x[0], default=None); zmiana = False
+    if naj and naj[0] > m["ocena"] + .05:                    # rewanz na trzech innych podzialach, bo raz mogl miec szczescie
+        z = [10**6 + 3 * r + i for i in range(3)]; a, b = ([ocen(D, g, i)["ocena"] for i in z] for g in (naj[1], M["g"])); d["proby"] += 1
+        if min(np.subtract(a, b)) > 0:
+            d["mistrz"] = M = dict(g=naj[1], oceny=a, od=r, sprawdzony=False); zmiana = True
+    d["historia"].append([r, round(float(np.mean(M["oceny"])), 3), int(zmiana)])
+    # Do sprawdzianu idzie tylko mistrz, ktory obronil sie 15 razy z rzedu i ma wyrazna przewage w cwiczeniach.
+    if not M["sprawdzony"] and r - M["od"] >= 15 and np.mean(M["oceny"]) > .5:
+        w = sprawdzian(D, M["g"], len(d["sprawdziany"]) + 1); M["sprawdzony"] = True
+        d["sprawdziany"].append(dict(w, runda=r, g=M["g"], kiedy=datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), cwiczenia=float(np.mean(M["oceny"]))))
+        if w["zdany"] and not d["zdany"]: d["zdany"] = d["sprawdziany"][-1]
+    # Po 60 rundach bez poprawy zaczynamy od zupelnie nowego pomyslu; stary zostaje w historii.
+    if r - M["od"] >= 60 and (M["sprawdzony"] or np.mean(M["oceny"]) <= .5): d["mistrz"] = None
+    d["sekundy"] += time.time() - t0
+    return m, zmiana
+
+
+def slowa(g):
+    m = "model liniowy" if g["model"] == "liniowy" else f"{g['drzewa']} drzew decyzyjnych"
+    return f"{m}, trzyma spółki {g['H']} sesji, uczy się na {'całej historii' if g['lata'] == 99 else str(g['lata']) + ' latach'}: " + ", ".join(OPIS[c] for c in g["cechy"])
+
+
+def strona(S, D, odswiez=True):
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+    d, e = S.d, html.escape; pl = lambda v, n=1: f"{v:+.{n}f}".replace(".", ",").replace("-", "−")
+    h = np.array(d["historia"], float).reshape(-1, 3); fig, ax = plt.subplots(figsize=(11, 3.4))
+    ax.step(h[:, 0], h[:, 1], where="post", color="#2a78d6", lw=2); z = h[h[:, 2] == 1]; ax.plot(z[:, 0], z[:, 1], "o", color="#2a78d6", ms=6, mec="white")
+    ax.axhline(0, color="#777", lw=.8); ax.set_xlabel("Runda (kropka = nowy mistrz)"); ax.set_ylabel("Ocena w ćwiczeniach"); ax.spines[["top", "right"]].set_visible(False); ax.grid(alpha=.2); fig.tight_layout()
+    f = io.BytesIO(); fig.savefig(f, dpi=100); plt.close(fig)
+    M, sp = d["mistrz"], d["sprawdziany"]
+    if d["zdany"]: st = "<b>Agent zdał sprawdzian.</b> Następny krok to test na sejfie i prognozy na papierze, jeszcze nie prawdziwe pieniądze. Napisz do Claude."
+    elif sp: st = f"Podejścia do sprawdzianu: {len(sp)}, zdane: 0. Agent szuka dalej."
+    else: st = "Agent jeszcze nie podchodził do sprawdzianu. Najpierw musi mieć pomysł, który broni się w wielu próbach."
+    wsp = "".join(f"<tr><td>{w['ktory']}<td>{w['kiedy']}<td>{pl(w['ic_znane'], 3)}<td>{pl(w['ic'], 3)}<td>{pl(w['przewaga'])}<td>{w['p']:.3f}<td>{w['prog']:.4f}<td>{'zdany' if w['zdany'] else 'niezdany'}<td class=u>{e(slowa(w['g']))}</tr>" for w in sp[::-1][:20]).replace("0.", "0,")
+    wo = "".join(f"<tr><td>{w['runda']}<td>{w['rodzaj']}<td>{pl(w['ocena'], 2)}<td>{pl(w['przewaga'])}<td>{'tak' if w['lepszy'] else 'nie'}<td class=u>{e(slowa(w['g']))}</tr>" for w in d["ostatnie"])
+    c = sorted(((s / n, n, k) for k, (n, s) in d["cechy"].items() if n >= 10), reverse=True)
+    wc = "".join(f"<tr><td>{OPIS[k]}<td>{n}<td>{pl(s, 2)}</tr>" for s, n, k in c)
+    (K / "raporty").mkdir(exist_ok=True); p = (K / "raporty" / "nauka.html") if S.kat == N else S.kat / "nauka.html"
+    t = f"""<!DOCTYPE html><html lang=pl><head><meta charset=utf-8><meta name=viewport content="width=device-width">{'<meta http-equiv=refresh content=60>' if odswiez else ''}<title>Nauka agenta</title>
+<style>body{{font:16px/1.5 system-ui;max-width:1100px;margin:24px auto;padding:0 16px;color:#222;background:#fff}}h2{{font-size:19px;margin-top:32px}}div{{overflow-x:auto}}table{{border-collapse:collapse;font-size:15px}}
+td,th{{padding:7px 14px 7px 0;border-bottom:1px solid #ddd;text-align:left;vertical-align:top;white-space:nowrap}}.u{{white-space:normal;min-width:320px}}img{{width:100%}}.m{{color:#666;font-size:14px}}</style></head><body>
+<h1>Nauka agenta</h1><p>{st}</p><p>Sprawdzone pomysły: <b>{d['proby']}</b>, rundy: <b>{d['runda']}</b>, czas nauki: <b>{d['sekundy'] / 3600:.1f} h</b>, spółki: {len(D['spolki'])}. <span class=m>Ostatnia zmiana {datetime.datetime.now():%d.%m.%Y %H:%M}, strona odświeża się co minutę.</span></p>
+<h2>Obecny mistrz</h2><p>{e(slowa(M['g'])) + f". Ocena {pl(np.mean(M['oceny']), 2)} z {len(M['oceny'])} prób." if M else 'Szukam nowego.'}</p>
+<img src="data:image/png;base64,{base64.b64encode(f.getvalue()).decode()}" alt="Ocena mistrza w kolejnych rundach">
+<p class=m>Ocena to przewaga nad średnią po kosztach, podzielona przez jej wahania. Rosnąca linia w ćwiczeniach nie dowodzi jeszcze niczego: agent wybiera najlepsze z wielu prób. Liczy się sprawdzian.</p>
+<h2>Sprawdziany</h2><p>Test na ślepo: agent dostaje obce spółki i późniejsze lata, z ukrytymi nazwami i zmienionym poziomem kursów. Jeśli na znanych danych trafia, a na obcych nie, to tylko zapamiętał historię. Zdany, gdy „przypadek” jest mniejszy niż próg, a próg z każdym podejściem maleje.</p>{f'<div><table><tr><th>Nr<th>Kiedy<th>Trafność: znane dane<th>Trafność: obce, bez nazw<th>Przewaga na obcych, pkt proc. rocznie<th>Przypadek<th>Próg<th>Wynik<th>Pomysł</tr>{wsp}</table></div>' if sp else '<p>Brak.</p>'}
+<h2>Ostatnie eksperymenty</h2><div><table><tr><th>Runda<th>Rodzaj<th>Ocena<th>Przewaga rocznie, pkt proc.<th>Lepszy od mistrza<th>Pomysł</tr>{wo}</table></div>
+<h2>Co dotąd pomagało</h2><p>Średnia ocena eksperymentów, w których użyto danej informacji.</p><div><table><tr><th>Informacja<th>Eksperymenty<th>Średnia ocena</tr>{wc}</table></div>
+<p class=m>Na liście brakuje spółek przejętych i zbankrutowanych. Ostatnie 500 sesji jest odłożone i nie bierze udziału w nauce. To eksperyment, nie porada inwestycyjna.</p></body></html>"""
+    q = p.with_suffix(".tmp"); q.write_text(t, encoding="utf-8"); os.replace(q, p); return p
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser(); a.add_argument("--rundy", type=int, default=0); a.add_argument("--otworz", action="store_true"); a = a.parse_args()
+    print("Wczytuje dane...", flush=True); D, S = przygotuj(), Stan(N)
+    print(f"Spolki: {len(D['spolki'])}, dane do nauki do {D['dni'][-1]:%Y-%m-%d}. Zatrzymanie: zamknij okno albo Ctrl+C.", flush=True)
+    i = 0
+    try:
+        while not a.rundy or i < a.rundy:
+            m, zm = runda(D, S); S.zapisz(); i += 1; d = S.d; p = strona(S, D)
+            print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, sprawdziany {len(d['sprawdziany'])}{', ZDANY!' if d['zdany'] else ''}", flush=True)
+            if i == 1 and a.otworz:
+                import webbrowser; webbrowser.open(p.as_uri())
+    except KeyboardInterrupt:
+        print("Zatrzymane. Postep jest zapisany.")

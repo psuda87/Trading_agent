@@ -51,3 +51,9 @@ Dane (`dane/`, `dane_usa/`) nie są w repozytorium; odtwarzają je skrypty `pobi
 Kliknij `REAKCJE.bat` albo uruchom `python reakcje.py NKE --opisz 10`. Powstaje interaktywny wykres spółki z zaznaczonymi
 wynikami i wydarzeniami z SEC oraz reakcją kursu względem średniej. `--opisz` prosi lokalny model o możliwy powód reakcji:
 to wyjaśnienie po fakcie, nie prognoza.
+
+## Ciągła nauka na danych historycznych
+
+Kliknij `NAUKA.bat`. Dopóki okno jest otwarte, `ucz_sie.py` wymyśla eksperymenty z danych technicznych i fundamentalnych, sprawdza je
+na losowych podziałach spółek, poprawia najlepszy i próbuje dalej. Po ponownym uruchomieniu wznawia pracę. Postęp: `raporty/nauka.html`.
+Dobry pomysł podchodzi do sprawdzianu na ślepo: obce spółki, późniejsze lata, ukryte nazwy. Ostatnie 500 sesji zostaje w sejfie.
