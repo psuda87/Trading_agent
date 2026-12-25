@@ -1,4 +1,4 @@
-"""Pobiera ok. 100 spolek z USA (internet). Uzycie: python pobierz_spolki.py [liczba]
+"""Pobiera ok. 100 spolek z USA (internet). Uzycie: python pobierz_spolki.py [liczba] [--dobierz]
 Kandydaci = najwieksze przychody w 2010 r. wg SEC, zeby nie wybierac firm, o ktorych dzis wiemy, ze urosly."""
 import datetime, json, sys, time, urllib.error, urllib.request
 from pathlib import Path
@@ -138,6 +138,7 @@ if __name__ == "__main__":
         if t and t[0] not in symbole.values():
             symbole[cik] = t[0]
     R = wczytaj_rynek(symbole.values())
+    DOBIERZ = "--dobierz" in sys.argv                    # zostaw pobrane spolki, dociagnij tylko brakujace
     dziennik, mam = [], 0
     for poz, (przych, cik, nazwa) in enumerate(K, 1):
         if mam >= ile:
@@ -146,7 +147,8 @@ if __name__ == "__main__":
         try:
             if cik not in symbole:
                 raise ValueError("nie jest juz notowana pod tym numerem (przejecie, bankructwo, zmiana struktury)")
-            spolka(cik, symbole[cik], R).to_csv(KAT / f"{symbole[cik]}.csv", index=False)
+            if not (DOBIERZ and (KAT / f"{symbole[cik]}.csv").exists()):
+                spolka(cik, symbole[cik], R).to_csv(KAT / f"{symbole[cik]}.csv", index=False)
             mam += 1
         except Exception as e:
             stan = f"{type(e).__name__}: {e}"

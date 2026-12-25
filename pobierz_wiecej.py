@@ -51,6 +51,9 @@ if __name__ == "__main__":
     mam = {p.stem for p in (K / "dane_usa").glob("*.csv")}
     W = pd.read_csv(K / "spolki_wybor.csv"); W = W[W["stan"] == "ok"]; nazwy = {n: c for _, c, n in kandydaci()}
     spl, R, S = splity(mam), [], []
+    if "--dobierz" in sys.argv:                          # tylko spolki, ktorych jeszcze nie ma
+        R = [tuple(x) for x in pd.read_csv(K / "dane_dodatkowe.csv", parse_dates=["publikacja"]).itertuples(index=False)]
+        S = [tuple(x) for x in pd.read_csv(K / "sektory.csv").itertuples(index=False)]; W = W[~W["symbol"].isin({x[0] for x in S})]
     for i, (s, n) in enumerate(W[["symbol", "nazwa"]].itertuples(index=False), 1):
         if s not in mam or n not in nazwy: print("brak", s, n); continue
         try:
