@@ -18,10 +18,16 @@ import matplotlib.pyplot as plt
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 KATALOG = Path(__file__).parent
 H, SEJF, KROK_NAUKI = 20, 500, 5
+SEJF_OD = pd.Timestamp("2024-12-27")    # stala data: nowe notowania nie odslaniaja sejfu
 START_NAUKI, START_TESTU = pd.Timestamp("2010-07-01"), pd.Timestamp("2013-01-01")
 KOSZT = 0.002                          # 0,2% od kazdej kupionej i sprzedanej kwoty
 PROG_IC = 0.02                         # progi ustalone przed testem
 RAPORTY = ["zysk_do_ceny", "gotowka_do_ceny", "wzrost_przychodow", "wzrost_zysku", "zmiana_marzy", "reakcja_na_raport", "dni_od_raportu"]
+
+
+def sejf_od(dni):
+    """Numer pierwszej sesji w sejfie. Gdy dane koncza sie wczesniej, sejfem jest ostatnie 500 sesji."""
+    return min(len(dni) - SEJF, int(pd.DatetimeIndex(dni).searchsorted(SEJF_OD)))
 
 
 def wczytaj(kat=KATALOG / "dane_usa"):
@@ -78,7 +84,7 @@ def oceny(P, sejf=False, etap=None):
     F, Y = cechy(P), wynik_przyszly(P)
     dni, n = Y.index, len(Y)
     cel = Y.rank(axis=1, pct=True) - 0.5
-    od, do = (n - SEJF, n - H - 2) if sejf else (dni.searchsorted(START_TESTU), n - SEJF - H - 2)
+    od, do = (sejf_od(dni), n - H - 2) if sejf else (dni.searchsorted(START_TESTU), sejf_od(dni) - H - 2)
     testy = np.arange(od, do + 1, H)
     nauka = np.arange(dni.searchsorted(START_NAUKI), n, KROK_NAUKI)
     nazwy = list(F)

@@ -1,5 +1,5 @@
 """Czy oplaca sie kupic przed dywidenda i sprzedac przed odcieciem?  Uzycie: python dywidendy.py    (offline, ok. minuty)
-Wynik: raporty/dywidendy.html. Ostatnie 500 sesji (sejf) nie jest uzywane."""
+Wynik: raporty/dywidendy.html. Sejf (od 27.12.2024) nie jest uzywany."""
 import base64, io, sys
 from pathlib import Path
 import numpy as np

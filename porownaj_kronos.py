@@ -27,7 +27,7 @@ def prognozy(df, sejf=False):
     p.model.decode_s1, p.model.decode_s2 = szybciej(p.model.decode_s1), szybciej(p.model.decode_s2)
     torch.manual_seed(0)
     kol = [x for x in ("open", "high", "low", "close", "volume") if x in df.columns]
-    U, wynik = T.uciecia(len(df), sejf), []
+    U, wynik = T.uciecia(df.index, sejf), []
     for i in range(0, len(U), PACZKA):
         H = [df[kol].iloc[t - KONTEKST + 1:t + 1] for t in U[i:i + PACZKA]]
         przyszle = [pd.Series(pd.bdate_range(h.index[-1], periods=T.HORYZONT + 1)[1:]) for h in H]

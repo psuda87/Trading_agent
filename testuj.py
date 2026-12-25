@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from agent import prognozuj, HORYZONT, MIN_HISTORIA
 
 PROBY = 150
-SEJF = 500                 # ostatnie ~2 lata, odlozone na koniec
+SEJF, SEJF_OD = 500, pd.Timestamp("2024-12-27")      # stala data; gdy dane koncza sie wczesniej, ostatnie 500 sesji
 PROG_BLEDU = 5.0           # % poprawy wobec "bez zmian"
 PROG_KIERUNKU = 55.0       # % trafionych kierunkow
 GLOWNA = "Agent (razem)"
@@ -41,11 +41,12 @@ def wczytaj(plik):
     return df[[k for k in ("open", "high", "low", "close", "volume") if k in df.columns] + raporty]
 
 
-def uciecia(n, sejf):
+def uciecia(dni, sejf):
+    n = len(dni); s = min(n - SEJF, int(pd.DatetimeIndex(dni).searchsorted(SEJF_OD)))
     if sejf:
-        pierwszy, ostatni = n - SEJF - 1, n - 1 - HORYZONT
+        pierwszy, ostatni = s - 1, n - 1 - HORYZONT
     else:
-        pierwszy, ostatni = MIN_HISTORIA - 1, n - SEJF - 1 - HORYZONT
+        pierwszy, ostatni = MIN_HISTORIA - 1, s - 1 - HORYZONT
     if pierwszy < MIN_HISTORIA - 1 or ostatni < pierwszy:
         raise ValueError(f"Za malo danych: {n} sesji, potrzeba ponad {MIN_HISTORIA + SEJF + HORYZONT}.")
     ile = min(PROBY, (ostatni - pierwszy) // HORYZONT + 1)   # okresy prognoz nie nachodza na siebie
@@ -56,7 +57,7 @@ def testuj(df, sejf=False, dodatkowe=None):
     """dodatkowe: {nazwa: tablica [proba, sesja]} z prognozami innych modeli dla tych samych uciec."""
     lc = np.log(df["close"].to_numpy())
     proby = []
-    for i, T in enumerate(uciecia(len(df), sejf)):
+    for i, T in enumerate(uciecia(df.index, sejf)):
         prog = prognozuj(df.iloc[:T + 1].copy())          # agent widzi tylko to
         for m, p in (dodatkowe or {}).items():
             prog[m] = (p[i], np.full(HORYZONT, np.nan), np.full(HORYZONT, np.nan))

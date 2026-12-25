@@ -98,8 +98,8 @@ def statystyki(Z, wzgl):
     czyste = Z[[t == "Wyniki" or (a, i) not in bl for t, a, i in zip(Z["typ"], Z["symbol"], Z["i"])]]       # bez wydarzen tuz obok wynikow
     typy = [[n, len(d), d["reakcja"].abs().median(), 100 * (d["reakcja"] > 0).mean(), 100 * (d["reakcja"].abs() > 5).mean()]
             for n in NAZWY if len(d := czyste[czyste["typ"] == n]) >= 20]
-    # Pytanie o przewidywanie, wiec bez ostatnich 500 sesji (sejf).
-    P = W[(W["i"] < len(wzgl) - SEJF - 22)].dropna(subset=["sila", "potem"])
+    # Pytanie o przewidywanie, wiec bez sejfu (stala data).
+    P = W[(W["i"] < min(len(wzgl) - SEJF, int(pd.DatetimeIndex(wzgl.index).searchsorted(pd.Timestamp("2024-12-27")))) - 22)].dropna(subset=["sila", "potem"])
     dalej = []
     if len(P) >= 300:
         # Granice "mocnej" reakcji sa stale (2 typowe ruchy), a nie dobrane po fakcie.
