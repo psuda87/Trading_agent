@@ -6,7 +6,7 @@ Jak unikamy oszukiwania samych siebie:
 - SPRAWDZIAN: druga polowa spolek, od 2020 r., pod zmienionymi nazwami. Agent nie uzywa go do wyboru pomyslow. Kazde kolejne podejscie
   ma ostrzejszy prog, wiec szansa, ze przypadek kiedykolwiek zaliczy, wynosi najwyzej ok. 5%.
 - SEJF: notowania od 27.12.2024. Ten program odcina je na samym starcie."""
-import argparse, base64, datetime, hashlib, html, io, json, os, shutil, time
+import argparse, base64, concurrent.futures, datetime, hashlib, html, io, json, os, shutil, time
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -18,6 +18,7 @@ K = Path(__file__).parent
 N = K / "nauka"
 CW_OD, CW_DO = pd.Timestamp("2013-01-01"), pd.Timestamp("2019-12-31")
 WATKI = max(1, (os.cpu_count() or 4) // 2)
+ROWNOLEGLE = max(1, (os.cpu_count() or 4) - 2)          # tyle prob naraz; dwa watki zostaja dla komputera
 OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok": "trend roczny", "tydzien": "ostatni tydzień", "zmiennosc": "zmienność", "od_szczytu": "odległość od szczytu",
         "od_sredniej_200": "odległość od średniej 200", "obrot": "wzrost obrotów", "rsi_14": "RSI", "macd": "MACD", "bollinger": "wstęga Bollingera", "od_dolka": "odległość od dołka",
         "najlepszy_dzien": "największy skok w miesiącu", "beta": "wrażliwość na rynek", "wahania_teraz": "zmiana zmienności", "zysk_do_ceny": "zysk do ceny", "gotowka_do_ceny": "gotówka do ceny",
@@ -261,7 +262,7 @@ def zapamietaj(d, M):
     d["galeria"] = sorted(G, key=lambda x: (x["wersja"] != WERSJA, -x["ocena"]))[:20]        # oceny ze starych wersji maja inna skale
 
 
-def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None, przesun=0, slad=None):
+def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None, przesun=0, slad=None, watki=None):
     """T: osobne dane do sprawdzenia (np. z ukrytymi nazwami). zamroz: ucz tylko do tej daty, a potem niczego nie zmieniaj.
     Uczy na spolkach `ucz`, sprawdza na `test`; co rok nowy trening, tylko na znanej wtedy przeszlosci."""
     H, k = g["H"], len(g["cechy"]) + len(g.get("wlasne", []))
@@ -281,7 +282,7 @@ def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None, przesun=0, slad=None)
             X0 = np.nan_to_num(X); w = np.linalg.solve(X0.T @ X0 + g["hamulec"] * len(X0) * .083 * np.eye(k), X0.T @ y); p = np.nan_to_num(Xt) @ w
         else:
             m = lgb.LGBMRegressor(n_estimators=g["drzewa"], learning_rate=.03, num_leaves=g["liscie"], min_child_samples=300, subsample=.7, subsample_freq=1, colsample_bytree=.7,
-                                  reg_lambda=100 * g["hamulec"], random_state=0, n_jobs=WATKI, verbose=-1).fit(X, y); p = m.predict(Xt)
+                                  reg_lambda=100 * g["hamulec"], random_state=0, n_jobs=watki or WATKI, verbose=-1).fit(X, y); p = m.predict(Xt)
         for j, q in zip(B, p.reshape(len(B), -1)):
             s = np.flatnonzero(T["jest"][j, test]); z = T["Y"][H][j, test]      # kandydaci: tylko to, co wiadomo w dniu decyzji
             if len(s) < 10 or np.ptp(q[s]) == 0: ic.append(0.); nad.append(-2 * T["koszt"][j]); continue       # brak wskazania to nie wynik
@@ -298,13 +299,28 @@ def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None, przesun=0, slad=None)
     return np.array(ic), np.array(nad)
 
 
+PULA = concurrent.futures.ThreadPoolExecutor(ROWNOLEGLE)
+
+
+def ocen_wiele(D, zadania):
+    """Kilka prob naraz, po jednym watku na kazda. Drzewa licza sie poza Pythonem, wiec zwykle watki wystarcza, a dane sa w pamieci raz.
+    Wyniki sa takie same jak przy liczeniu po kolei."""
+    return [zlicz(g, [f.result() for f in p]) for g, p in [(g, [PULA.submit(przebieg, D, g, u, t, CW_OD, CW_DO, przesun=s, watki=1) for u, t, s in polowki(D, g, ziarno)]) for g, ziarno in zadania]]
+
+
+def polowki(D, g, ziarno):
+    rng = np.random.default_rng(ziarno); kol = rng.permutation(D["cw"]); start = int(rng.integers(0, g["H"])); pol = len(kol) // 2
+    return [(np.sort(kol[:pol]), np.sort(kol[pol:]), start), (np.sort(kol[pol:]), np.sort(kol[:pol]), start)]
+
+
 def ocen(D, g, ziarno):
     """Cwiczenia na losowym podziale spolek i od losowego dnia startu, zeby nie dalo sie wykuc konkretnych dat.
     Ocena: srednia roczna przewaga po kosztach w stosunku do wahan, minus kara za nierowne lata."""
-    rng = np.random.default_rng(ziarno); kol = rng.permutation(D["cw"]); start = int(rng.integers(0, g["H"])); pol = len(kol) // 2; ic, nad = [], []
-    for u, t in ((kol[:pol], kol[pol:]), (kol[pol:], kol[:pol])):
-        a, b = przebieg(D, g, np.sort(u), np.sort(t), CW_OD, CW_DO, przesun=start); ic.append(a); nad.append(b)
-    ic, nad = np.mean(ic, 0), np.mean(nad, 0); rok = 252 / g["H"]
+    return zlicz(g, [przebieg(D, g, u, t, CW_OD, CW_DO, przesun=s) for u, t, s in polowki(D, g, ziarno)])
+
+
+def zlicz(g, wyniki):
+    ic, nad = np.mean([a for a, _ in wyniki], 0), np.mean([b for _, b in wyniki], 0); rok = 252 / g["H"]
     lata = np.array([x.mean() for x in np.array_split(nad, 7)]) / (nad.std() + 1e-9) * rok ** .5
     return dict(ic=float(ic.mean()), przewaga=float(nad.mean() * rok * 100), ocena=float(lata.mean() - .5 * lata.std()))
 
@@ -369,21 +385,23 @@ def runda(D, S, ile=6):
         else: g = losowy(rng, nazwy)
         d["mistrz"] = dict(g=g, oceny=[], od=r, obrony=0, sprawdzony=False)
     else: d["mistrz"]["obrony"] += 1
-    M = d["mistrz"]; m = ocen(D, M["g"], r); M["oceny"].append(m["ocena"])         # mistrz broni tytulu na nowym podziale spolek
-    pr, byly = [], {istotne(M["g"])}
+    M = d["mistrz"]; pomysly, byly = [], {istotne(M["g"])}
     for i in range(ile):
         nowy = i >= ile - 2; G = [x["g"] for x in pamiec if x["g"] != M["g"]]; rodzaj = "nowy pomysł" if nowy else "poprawka"
         g = losowy(rng, nazwy) if nowy else zmien(M["g"], rng, nazwy)
         if G and i in (3, 4): g = skrzyzuj(M["g"], G[int(rng.integers(len(G)))], rng); rodzaj = "połączenie"
         if istotne(g) in byly: continue                       # to samo w innym zapisie: szkoda czasu
         byly.add(istotne(g))
-        w = ocen(D, g, r); c["proby"] += 1; pr.append((w["ocena"], g, w))
+        pomysly.append((g, rodzaj))
+    m, *oceny = ocen_wiele(D, [(g, r) for g in [M["g"]] + [g for g, _ in pomysly]]); M["oceny"].append(m["ocena"]); pr = []        # mistrz broni tytulu na nowym podziale spolek
+    for (g, rodzaj), w in zip(pomysly, oceny):
+        c["proby"] += 1; pr.append((w["ocena"], g, w))
         for k in g["cechy"]:
             x = d["cechy"].setdefault(k, [0, 0.]); x[0] += 1; x[1] += w["ocena"]
         d["ostatnie"] = ([dict(runda=r, g=g, **w, rodzaj=rodzaj, lepszy=w["ocena"] > m["ocena"])] + d["ostatnie"])[:12]
     naj = max(pr, key=lambda x: x[0], default=None); zmiana = False
     if naj and naj[0] > m["ocena"] + .05:                    # rewanz na trzech innych podzialach, bo raz mogl miec szczescie
-        z = [10**6 + 3 * r + i for i in range(3)]; a, b = ([ocen(D, g, i)["ocena"] for i in z] for g in (naj[1], M["g"])); c["proby"] += 1
+        z = [10**6 + 3 * r + i for i in range(3)]; o = [w["ocena"] for w in ocen_wiele(D, [(g, i) for g in (naj[1], M["g"]) for i in z])]; a, b = o[:3], o[3:]; c["proby"] += 1
         if min(np.subtract(a, b)) > 0:
             zapamietaj(d, M); d["mistrz"] = M = dict(g=naj[1], oceny=a, od=r, obrony=0, sprawdzony=False); zmiana = True
     d["historia"].append([r, round(float(np.mean(M["oceny"])), 3), int(zmiana)])
