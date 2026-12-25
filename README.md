@@ -45,3 +45,9 @@ Zaliczenie testu nie oznacza zysku: prowizje i spread nie są tu jeszcze liczone
   Dziennik lokalny: `czytnik/dziennik_lokalny.csv`, raport: `czytnik/raport_lokalny.html`.
 
 Dane (`dane/`, `dane_usa/`) nie są w repozytorium; odtwarzają je skrypty `pobierz_*.py`.
+
+## Reakcje rynku na raporty i wydarzenia
+
+Kliknij `REAKCJE.bat` albo uruchom `python reakcje.py NKE --opisz 10`. Powstaje interaktywny wykres spółki z zaznaczonymi
+wynikami i wydarzeniami z SEC oraz reakcją kursu względem średniej. `--opisz` prosi lokalny model o możliwy powód reakcji:
+to wyjaśnienie po fakcie, nie prognoza.

@@ -10,3 +10,4 @@ czytnik/kursy.csv
 .venv/
 log.txt
 model.txt
+opisy.json
