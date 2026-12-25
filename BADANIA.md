@@ -1,0 +1,23 @@
+# Co wiemy z badań i od innych twórców (stan na 25.12.2026)
+
+**Co przewiduje kursy**
+- Modele uczone na dużych danych z USA wskazują te same najsilniejsze sygnały: trend, płynność i zmienność.
+  Najlepiej wypadają drzewa i sieci neuronowe. (Gu, Kelly, Xiu 2020, https://www.nber.org/papers/w25398)
+- Zyski z sygnałów opisanych w badaniach spadają po publikacji średnio o 58%. (McLean, Pontiff 2016)
+- Po kosztach typowy sygnał zostawia ok. 0,04% miesięcznie, najsilniejsze ok. 0,1%. (Chen, Velikov 2022)
+- Koszty zmniejsza rzadsza wymiana spółek, np. sprzedaż dopiero po wyraźnym spadku w rankingu. (Novy-Marx, Velikov)
+
+**Agenci oparci na modelach językowych**
+- Fin-Analyst (https://arxiv.org/pdf/2607.12233): wiadomości, 8-K, 10-Q, 10-K, prognozy analityków, wskaźniki, media społecznościowe.
+  Wygrał test na żywo na Tesli, ale trwał on 33 sesje, a autorzy nie badali istotności statystycznej.
+- Powtórzenia (https://www.alphaxiv.org/abs/2605.16895, StockBench https://arxiv.org/pdf/2510.02209): większość agentów
+  nie bije zwykłego trzymania akcji, a wyniki słabną po dacie, na której kończy się wiedza modelu.
+
+**Co z tego wzięliśmy**
+- Nowe parametry: branża, płynność, wielkość, wartość księgowa, wzrost aktywów, marża, dług, skup akcji, dywidenda, inwestycje,
+  badania, emisje, sezonowość, ropa, spread kredytowy, szerokość rynku.
+- Ostrożna wymiana spółek (`bufor`) i koszty rosnące razem z VIX.
+- Sprawdzian na obcych spółkach i późniejszych latach oraz odłożony sejf.
+
+**Czego nie mamy**: prognoz analityków, krótkiej sprzedaży, danych z opcji (płatne lub bez darmowej historii),
+wiadomości prasowych oraz spółek przejętych i zbankrutowanych.

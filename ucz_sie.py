@@ -24,13 +24,36 @@ OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok":
         "wzrost_przychodow": "wzrost przychodów", "wzrost_zysku": "wzrost zysku", "zmiana_marzy": "zmiana marży", "reakcja_na_raport": "reakcja na raport", "dni_od_raportu": "dni od raportu",
         "taniej_niz_zwykle": "taniej niż zwykle", "przyspieszenie_zysku": "przyspieszenie zysku", "przyspieszenie_przychodow": "przyspieszenie przychodów", "jakosc_zysku": "gotówka względem zysku",
         "wrazliwosc_vix": "wrażliwość na strach (VIX)", "wrazliwosc_stopy": "wrażliwość na stopy procentowe", "wrazliwosc_dolar": "wrażliwość na dolara",
-        "o_vix": "poziom VIX", "o_vix_zmiana": "zmiana VIX", "o_stopy_zmiana": "zmiana stóp procentowych", "o_krzywa": "stopy długie minus krótkie", "o_dolar_zmiana": "zmiana kursu USD/PLN"}
-WERSJA = 2                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
+        "o_vix": "poziom VIX", "o_vix_zmiana": "zmiana VIX", "o_stopy_zmiana": "zmiana stóp procentowych", "o_krzywa": "stopy długie minus krótkie", "o_dolar_zmiana": "zmiana kursu USD/PLN",
+        "branza_trend": "trend całej branży", "wzgl_branzy_miesiac": "miesiąc na tle branży", "wzgl_branzy_rok": "rok na tle branży", "tani_w_branzy": "tani na tle branży",
+        "plynnosc": "brak płynności", "obroty_usd": "obroty w dolarach", "wielkosc": "wielkość spółki", "wahania_wlasne": "wahania niezależne od rynku", "skosnosc": "skośność zwrotów",
+        "odwrocenie_3lata": "trend sprzed 1-3 lat", "sezonowosc": "sezonowość", "ksiega_do_ceny": "wartość księgowa do ceny", "wzrost_aktywow": "wzrost aktywów", "zwrot_z_aktywow": "zwrot z aktywów",
+        "marza_brutto": "zysk brutto do aktywów", "dlug": "zadłużenie", "skup_akcji": "skup akcji", "dywidenda": "dywidenda", "inwestycje": "nakłady inwestycyjne", "badania": "wydatki na badania",
+        "zmiana_liczby_akcji": "emisja lub umorzenie akcji", "zaskoczenie_zysku": "zmiana zysku w kwartale", "wrazliwosc_ropa": "wrażliwość na ropę",
+        "o_kredyt": "strach na rynku obligacji", "o_ropa_zmiana": "zmiana ceny ropy", "o_trend_rynku": "trend rynku", "o_szerokosc": "ile spółek jest w trendzie", "o_rozrzut": "rozrzut wyników spółek"}
+WERSJA = 3                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
 
 
 def przygotuj(P=None):
-    P = P or R.wczytaj()
-    return zbuduj({k: v.iloc[:-R.SEJF] for k, v in P.items()})        # sejf odcinamy, zanim policzymy cokolwiek
+    P = dolacz(P or R.wczytaj())
+    return zbuduj({k: v if k == "branza" else v.iloc[:-R.SEJF] for k, v in P.items()})        # sejf odcinamy, zanim policzymy cokolwiek
+
+
+def dolacz(P):
+    """Dodatkowe dane z raportow (widoczne od nastepnej sesji po publikacji) i branze."""
+    for p in ("otoczenie.csv", "dane_dodatkowe.csv", "sektory.csv"):
+        if not (K / p).exists(): raise SystemExit(f"Brak {p}. Uruchom: python pobierz_otoczenie.py oraz python pobierz_wiecej.py")
+    dni, kol = P["close"].index, P["close"].columns
+    d = pd.read_csv(K / "dane_dodatkowe.csv", parse_dates=["publikacja"]); P = dict(P)
+    lewa = pd.DataFrame({"date": dni.astype("datetime64[ns]")}); d["publikacja"] = d["publikacja"].astype("datetime64[ns]"); w = {}
+    for x, g in d.groupby("symbol"):
+        w[x] = pd.merge_asof(lewa, g.drop(columns="symbol").sort_values("publikacja"), left_on="date", right_on="publikacja", allow_exact_matches=False)
+    for k in d.columns[2:]:
+        P[k] = pd.DataFrame({x: (w[x][k].to_numpy() if x in w else np.full(len(dni), np.nan)) for x in kol}, index=dni)
+    sic = pd.read_csv(K / "sektory.csv").set_index("symbol")["sic"].reindex(kol).fillna(0).astype(int)
+    g2 = sic // 100; g = g2.where(g2.map(g2.value_counts()) >= 5, 1000 + sic // 1000)          # male branze laczymy w wieksze dzialy
+    P["branza"] = pd.DataFrame([g.to_numpy()], index=dni[:1], columns=kol)
+    return P
 
 
 def ukryj(P, rng):
@@ -38,7 +61,7 @@ def ukryj(P, rng):
     n = P["close"].shape[1]; kol = rng.permutation(n); skala = np.exp(rng.uniform(-2, 2, n)); nowe = [f"Spolka {i + 1:03d}" for i in range(n)]
     Q = {}
     for k, v in P.items():
-        v = v.iloc[:, kol]; v = v * skala if k in ("close", "adj", "zysk_akcja", "gotowka_akcja") else v.copy(); v.columns = nowe; Q[k] = v
+        v = v.iloc[:, kol]; v = v * skala if k in ("close", "adj") or k.endswith("_akcja") else v / skala if k in ("volume", "akcje") else v.copy(); v.columns = nowe; Q[k] = v
     return Q, np.argsort(kol)                                           # gdzie trafila spolka o dawnym numerze
 
 
@@ -52,19 +75,32 @@ def zbuduj(P):
          "taniej_niz_zwykle": ep - ep.rolling(750, min_periods=250).mean(), "przyspieszenie_zysku": P["wzrost_zysku"] - P["wzrost_zysku"].shift(63),
          "przyspieszenie_przychodow": P["wzrost_przychodow"] - P["wzrost_przychodow"].shift(63), "jakosc_zysku": (P["gotowka_akcja"] - P["zysk_akcja"]) / P["close"]}
     F.update({k: v.round(10).where(jest).rank(axis=1, pct=True) - .5 for k, v in X.items()})
+    dni = P["close"].index; kol0 = P["close"].columns
+    rk = lambda v: v.replace([np.inf, -np.inf], np.nan).round(10).where(jest).rank(axis=1, pct=True) - .5
+    # Dodatkowe dane z raportow i branze (dopisane do P w przygotuj, zeby dzialal test na slepo).
+    cena, br = P["close"], P["branza"].iloc[0]
+    sr = lambda v, f="mean": v.T.groupby(br).transform(f).T                       # srednia lub mediana branzy
+    mc, p1, r1 = c - c.shift(20), c.shift(20) - c.shift(126), c.shift(20) - c.shift(252)
+    usd = (cena * P["volume"]).rolling(60, min_periods=30).mean(); wl = r.sub(rynek, axis=0)
+    F.update({k: rk(v) for k, v in {
+        "branza_trend": sr(p1), "wzgl_branzy_miesiac": mc - sr(mc), "wzgl_branzy_rok": r1 - sr(r1), "tani_w_branzy": ep - sr(ep, "median"),
+        "plynnosc": r.abs().rolling(60, min_periods=30).mean() / usd, "obroty_usd": usd, "wielkosc": cena * P["akcje"], "wahania_wlasne": wl.rolling(60).std(), "skosnosc": wl.rolling(120).skew(),
+        "odwrocenie_3lata": c.shift(252) - c.shift(756), "sezonowosc": sum((wl.fillna(0).cumsum().shift(252 * j - 20) - wl.fillna(0).cumsum().shift(252 * j)) for j in (1, 2, 3)),
+        "ksiega_do_ceny": P["ksiega_akcja"] / cena, "wzrost_aktywow": P["wzrost_aktywow"], "zwrot_z_aktywow": P["zwrot_z_aktywow"], "marza_brutto": P["marza_brutto"], "dlug": P["dlug"],
+        "skup_akcji": P["skup_akcja"] / cena, "dywidenda": P["dywidenda_akcja"] / cena, "inwestycje": P["inwestycje"], "badania": P["badania_akcja"] / cena,
+        "zmiana_liczby_akcji": P["zmiana_akcji"], "zaskoczenie_zysku": P["zaskoczenie_akcja"] / cena}.items()})
     # Otoczenie rynku, opoznione o sesje, bo dane z danego dnia sa publikowane pozniej.
-    p = K / "otoczenie.csv"
-    if not p.exists(): raise SystemExit("Brak otoczenie.csv. Uruchom najpierw: python pobierz_otoczenie.py")
-    dni = P["close"].index
-    E = pd.read_csv(p, parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
-    lv, st, us = np.log(E["vix"]), E["r10"], np.log(E["usdpln"])
-    for k, z in (("wrazliwosc_vix", lv.diff()), ("wrazliwosc_stopy", st.diff()), ("wrazliwosc_dolar", us.diff())):
-        rr = r.shift(1); wr = rr.rolling(250, min_periods=120).cov(z).div(z.rolling(250, min_periods=120).var(), axis=0)
-        F[k] = wr.round(10).where(jest).rank(axis=1, pct=True) - .5
+    E = pd.read_csv(K / "otoczenie.csv", parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
+    lv, st, us, rp = np.log(E["vix"]), E["r10"], np.log(E["usdpln"]), np.log(E["ropa"].clip(lower=5))
+    for k, z in (("wrazliwosc_vix", lv.diff()), ("wrazliwosc_stopy", st.diff()), ("wrazliwosc_dolar", us.diff()), ("wrazliwosc_ropa", rp.diff())):
+        rr = r.shift(1); F[k] = rk(rr.rolling(250, min_periods=120).cov(z).div(z.rolling(250, min_periods=120).var(), axis=0))
     # Te wartosci sa jednakowe dla wszystkich spolek: mowia modelowi, jaki jest rynek, a nie ktora spolka lepsza.
-    for k, z in (("o_vix", lv), ("o_vix_zmiana", lv - lv.shift(20)), ("o_stopy_zmiana", st - st.shift(60)), ("o_krzywa", E["r10"] - E["r2"]), ("o_dolar_zmiana", us - us.shift(60))):
-        q = z.rolling(750, min_periods=250).rank(pct=True) - .5
-        F[k] = pd.DataFrame(np.repeat(q.to_numpy()[:, None], c.shape[1], 1), index=dni, columns=c.columns)
+    cr = rynek.fillna(0).cumsum()
+    for k, z in (("o_vix", lv), ("o_vix_zmiana", lv - lv.shift(20)), ("o_stopy_zmiana", st - st.shift(60)), ("o_krzywa", E["r10"] - E["r2"]), ("o_dolar_zmiana", us - us.shift(60)),
+                 ("o_kredyt", E["kredyt"]), ("o_ropa_zmiana", rp - rp.shift(60)), ("o_trend_rynku", cr - cr.shift(200)), ("o_szerokosc", (c > c.rolling(200).mean()).where(jest).mean(axis=1)),
+                 ("o_rozrzut", mc.std(axis=1))):
+        q = z.round(10).rolling(750, min_periods=250).rank(pct=True) - .5
+        F[k] = pd.DataFrame(np.repeat(q.to_numpy()[:, None], c.shape[1], 1), index=dni, columns=kol0)
     koszt = (R.KOSZT * (E["vix"] / 20).clip(1, 3)).fillna(R.KOSZT).to_numpy()      # nerwowy rynek = szerszy spread i wiekszy poslizg
     nazwy = list(OPIS)
     a = P["adj"].ffill(limit=5)
@@ -77,9 +113,9 @@ def zbuduj(P):
 
 
 def losowy(rng, nazwy):
-    return dict(cechy=sorted(rng.choice(nazwy, int(rng.integers(3, 13)), replace=False).tolist()), H=int(rng.choice([5, 20, 60])),
+    return dict(cechy=sorted(rng.choice(nazwy, int(rng.integers(3, 17)), replace=False).tolist()), H=int(rng.choice([5, 20, 60])),
                 model=str(rng.choice(["liniowy", "drzewa"])), lata=int(rng.choice([3, 5, 99])), hamulec=float(rng.choice([.01, .1, 1.])),
-                liscie=int(rng.choice([4, 8, 16])), drzewa=int(rng.choice([60, 150, 300])))
+                liscie=int(rng.choice([4, 8, 16])), drzewa=int(rng.choice([60, 150, 300])), bufor=int(rng.integers(0, 2)))
 
 
 def zmien(g, rng, nazwy):
@@ -90,7 +126,7 @@ def zmien(g, rng, nazwy):
         if co in ("usun", "zamien") and len(n["cechy"]) > 2: n["cechy"].remove(rng.choice(n["cechy"]))
         if co in ("dodaj", "zamien") and poza: n["cechy"].append(str(rng.choice(poza)))
         if co == "param":
-            p = str(rng.choice(["H", "model", "lata", "hamulec", "liscie", "drzewa"])); n[p] = swiezy[p]
+            p = str(rng.choice(["H", "model", "lata", "hamulec", "liscie", "drzewa", "bufor"])); n[p] = swiezy[p]
     n["cechy"] = sorted(n["cechy"])
     return n
 
@@ -119,7 +155,10 @@ def przebieg(D, g, ucz, test, od, do, T=None, zamroz=None):
             z = T["Y"][H][j, test]; s = np.flatnonzero(np.isfinite(z))
             if len(s) < 10 or np.ptp(q[s]) == 0: ic.append(0.); nad.append(-2 * T["koszt"][j]); continue       # brak wskazania to nie wynik
             ic.append(np.corrcoef(stats.rankdata(q[s]), stats.rankdata(z[s]))[0, 1])
-            top = s[np.argsort(-q[s], kind="stable")[:max(1, len(s) // 5)]]; nowe = {int(u): 1 / len(top) for u in top}
+            kolej = s[np.argsort(-q[s], kind="stable")]; ile = max(1, len(s) // 5); top = kolej[:ile]
+            if g.get("bufor") and poprz:                     # nie sprzedawaj od razu: zostaw spolke, dopoki jest w lepszych 40%
+                zost = [u for u in kolej[:2 * ile] if int(u) in poprz][:ile]; mam = set(zost); top = np.array(zost + [u for u in kolej if u not in mam][:ile - len(zost)])
+            nowe = {int(u): 1 / len(top) for u in top}
             obrot = sum(abs(nowe.get(u, 0) - poprz.get(u, 0)) for u in {*nowe, *poprz}); poprz = nowe
             nad.append(z[top].mean() - T["koszt"][j] * obrot - z[s].mean())
     return np.array(ic), np.array(nad)
@@ -196,7 +235,7 @@ def runda(D, S, ile=6):
 
 def slowa(g):
     m = "model liniowy" if g["model"] == "liniowy" else f"{g['drzewa']} drzew decyzyjnych"
-    return f"{m}, trzyma spółki {g['H']} sesji, uczy się na {'całej historii' if g['lata'] == 99 else str(g['lata']) + ' latach'}: " + ", ".join(OPIS[c] for c in g["cechy"])
+    return f"{m}, trzyma spółki {g['H']} sesji{', wymienia je ostrożnie' if g.get('bufor') else ''}, uczy się na {'całej historii' if g['lata'] == 99 else str(g['lata']) + ' latach'}: " + ", ".join(OPIS[c] for c in g["cechy"])
 
 
 def strona(S, D, odswiez=True):

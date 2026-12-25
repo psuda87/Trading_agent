@@ -1,4 +1,4 @@
-"""Pobiera (internet) dane o otoczeniu rynku do otoczenie.csv: VIX i rentownosci z FRED, kurs USD/PLN z NBP."""
+"""Pobiera (internet) dane o otoczeniu rynku do otoczenie.csv: VIX, rentownosci, spread kredytowy i ropa z FRED, kurs USD/PLN z NBP."""
 import csv, datetime, io, json, time, urllib.request
 from pathlib import Path
 
@@ -16,7 +16,7 @@ def pobierz(url):
 
 
 D = {}
-for kol, kod in (("vix", "VIXCLS"), ("r10", "DGS10"), ("r2", "DGS2")):
+for kol, kod in (("vix", "VIXCLS"), ("r10", "DGS10"), ("r2", "DGS2"), ("kredyt", "BAA10Y"), ("ropa", "DCOILWTICO")):
     for w in list(csv.reader(io.StringIO(pobierz(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={kod}&cosd={OD}"))))[1:]:
         if len(w) == 2 and w[1] not in ("", "."):
             D.setdefault(w[0], {})[kol] = float(w[1])
@@ -28,7 +28,7 @@ while a <= dzis:
     a = b + datetime.timedelta(days=1); time.sleep(.3)
 p = Path(__file__).parent / "otoczenie.csv"
 with open(p.with_suffix(".tmp"), "w", newline="") as f:
-    w = csv.writer(f); w.writerow(["date", "vix", "r10", "r2", "usdpln"])
-    for d in sorted(D): w.writerow([d] + [D[d].get(k, "") for k in ("vix", "r10", "r2", "usdpln")])
+    w = csv.writer(f); w.writerow(["date", "vix", "r10", "r2", "usdpln", "kredyt", "ropa"])
+    for d in sorted(D): w.writerow([d] + [D[d].get(k, "") for k in ("vix", "r10", "r2", "usdpln", "kredyt", "ropa")])
 p.with_suffix(".tmp").replace(p)
 print("Otoczenie rynku:", len(D), "dni, do", max(D))
