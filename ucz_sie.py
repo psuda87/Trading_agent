@@ -30,9 +30,12 @@ OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok":
         "odwrocenie_3lata": "trend sprzed 1-3 lat", "sezonowosc": "sezonowość", "ksiega_do_ceny": "wartość księgowa do ceny", "wzrost_aktywow": "wzrost aktywów", "zwrot_z_aktywow": "zwrot z aktywów",
         "marza_brutto": "zysk brutto do aktywów", "dlug": "zadłużenie", "skup_akcji": "skup akcji", "dywidenda": "dywidenda", "inwestycje": "nakłady inwestycyjne", "badania": "wydatki na badania",
         "zmiana_liczby_akcji": "emisja lub umorzenie akcji", "zaskoczenie_zysku": "zmiana zysku w kwartale", "wrazliwosc_ropa": "wrażliwość na ropę",
-        "o_kredyt": "strach na rynku obligacji", "o_ropa_zmiana": "zmiana ceny ropy", "o_trend_rynku": "trend rynku", "o_szerokosc": "ile spółek jest w trendzie", "o_rozrzut": "rozrzut wyników spółek"}
+        "o_kredyt": "strach na rynku obligacji", "o_ropa_zmiana": "zmiana ceny ropy", "o_trend_rynku": "trend rynku", "o_szerokosc": "ile spółek jest w trendzie", "o_rozrzut": "rozrzut wyników spółek",
+        "stochastyczny": "oscylator stochastyczny", "adx": "ADX (siła trendu)", "di_roznica": "kierunek trendu (+DI/−DI)", "atr": "ATR", "cci": "CCI", "mfi": "MFI", "obv": "OBV", "cmf": "Chaikin Money Flow",
+        "aroon": "Aroon", "ichimoku": "położenie względem chmury Ichimoku", "zloty_krzyz": "średnia 50 względem 200", "srednie_20_50": "średnia 20 względem 50", "wybicie_55": "wybicie z kanału 55 sesji",
+        "jakosc_trendu": "równość trendu", "ruch_nocny": "ruch między sesjami", "ruch_dzienny": "ruch w trakcie sesji", "cienie": "przewaga dolnych cieni świec", "formacje_swiec": "formacje świecowe"}
 PROG_DOPUSZCZENIA = .3
-WERSJA = 4                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
+WERSJA = 5                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
 
 
 def przygotuj(P=None):
@@ -42,8 +45,8 @@ def przygotuj(P=None):
 
 def dolacz(P):
     """Dodatkowe dane z raportow (widoczne od nastepnej sesji po publikacji) i branze."""
-    for p in ("otoczenie.csv", "dane_dodatkowe.csv", "sektory.csv"):
-        if not (K / p).exists(): raise SystemExit(f"Brak {p}. Uruchom: python pobierz_otoczenie.py oraz python pobierz_wiecej.py")
+    for p in ("otoczenie.csv", "dane_dodatkowe.csv", "sektory.csv", "swiece.parquet"):
+        if not (K / p).exists(): raise SystemExit(f"Brak {p}. Uruchom: python pobierz_otoczenie.py, pobierz_wiecej.py i pobierz_swiece.py")
     dni, kol = P["close"].index, P["close"].columns
     d = pd.read_csv(K / "dane_dodatkowe.csv", parse_dates=["publikacja"]); P = dict(P)
     lewa = pd.DataFrame({"date": dni.astype("datetime64[ns]")}); d["publikacja"] = d["publikacja"].astype("datetime64[ns]"); w = {}
@@ -51,6 +54,8 @@ def dolacz(P):
         w[x] = pd.merge_asof(lewa, g.drop(columns="symbol").sort_values("publikacja"), left_on="date", right_on="publikacja", allow_exact_matches=False)
     for k in d.columns[2:]:
         P[k] = pd.DataFrame({x: (w[x][k].to_numpy() if x in w else np.full(len(dni), np.nan)) for x in kol}, index=dni)
+    sw = pd.read_parquet(K / "swiece.parquet"); sw["date"] = pd.to_datetime(sw["date"])
+    for k in "ohl": P["s_" + k] = sw.pivot(index="date", columns="symbol", values=k).reindex(index=dni, columns=kol).astype("float64")
     sic = pd.read_csv(K / "sektory.csv").set_index("symbol")["sic"].reindex(kol).fillna(0).astype(int)
     g2 = sic // 100; g = g2.where(g2.map(g2.value_counts()) >= 5, 1000 + sic // 1000)          # male branze laczymy w wieksze dzialy
     P["branza"] = pd.DataFrame([g.to_numpy()], index=dni[:1], columns=kol)
@@ -90,6 +95,27 @@ def zbuduj(P):
         "ksiega_do_ceny": P["ksiega_akcja"] / cena, "wzrost_aktywow": P["wzrost_aktywow"], "zwrot_z_aktywow": P["zwrot_z_aktywow"], "marza_brutto": P["marza_brutto"], "dlug": P["dlug"],
         "skup_akcji": P["skup_akcja"] / cena, "dywidenda": P["dywidenda_akcja"] / cena, "inwestycje": P["inwestycje"], "badania": P["badania_akcja"] / cena,
         "zmiana_liczby_akcji": P["zmiana_akcji"], "zaskoczenie_zysku": P["zaskoczenie_akcja"] / cena}.items()})
+    # Wskazniki z pelnych swiec, na kursach skorygowanych o splity i dywidendy.
+    a_, vo = P["adj"], P["volume"]; o_, h_, l_ = a_ * P["s_o"], a_ * P["s_h"], a_ * P["s_l"]; pop = a_.shift(1); W = lambda v: v.ewm(alpha=1 / 14, min_periods=14).mean()
+    hh, ll = (lambda n: h_.rolling(n).max()), (lambda n: l_.rolling(n).min())
+    tr = np.maximum(h_ - l_, np.maximum((h_ - pop).abs(), (l_ - pop).abs())); atr = W(tr); up, dn = (h_.diff() / a_).round(7) * a_, (-l_.diff() / a_).round(7) * a_
+    dip, dim = W(up.where((up > dn) & (up > 0), 0.).where(up.notna())) / atr, W(dn.where((dn > up) & (dn > 0), 0.).where(dn.notna())) / atr
+    typ = (h_ + l_ + a_) / 3; mf = typ * vo; dt = (typ.diff() / typ).round(7); plus, minus = mf.where(dt > 0, 0.).rolling(14).sum(), mf.where(dt < 0, 0.).rolling(14).sum()
+    zakres = (h_ - l_).replace(0, np.nan); clv = ((2 * a_ - h_ - l_) / zakres).fillna(0); sma = lambda n: a_.rolling(n).mean()
+    sA, sB = ((hh(9) + ll(9)) / 2 + (hh(26) + ll(26)) / 2).shift(26) / 2, ((hh(52) + ll(52)) / 2).shift(26)
+    cz = pd.DataFrame(np.arange(len(c))[:, None].repeat(c.shape[1], 1), index=dni, columns=kol0).astype(float)
+    kor = (((c * cz).rolling(60).mean() - c.rolling(60).mean() * cz.rolling(60).mean()) / (c.rolling(60).std(ddof=0) * cz.rolling(60).std(ddof=0)))
+    kpr = ((a_ - o_) / a_).round(7); kp1 = kpr.shift(1); dol, gora = ((np.minimum(o_, a_) - l_) / a_).round(7), ((h_ - np.maximum(o_, a_)) / a_).round(7); kad = kpr.abs()
+    otw, zam = (o_ / pop - 1).round(7), (a_ / o_.shift(1) - 1).round(7)
+    obj = ((kpr > 0) & (kp1 < 0) & (otw <= 0) & (zam >= 0)).astype(float) - ((kpr < 0) & (kp1 > 0) & (otw >= 0) & (zam <= 0)).astype(float)      # objecie hossy / bessy
+    mlot = ((dol > 2 * kad) & (gora < kad)).astype(float) - ((gora > 2 * kad) & (dol < kad)).astype(float)                                                         # mlot / spadajaca gwiazda
+    pozycja = lambda n: h_.rolling(n).apply(np.argmax, raw=True) - l_.rolling(n).apply(np.argmin, raw=True)
+    F.update({k: rk(v) for k, v in {
+        "stochastyczny": (a_ - ll(14)) / (hh(14) - ll(14)), "adx": W((dip - dim).abs() / (dip + dim)), "di_roznica": dip - dim, "atr": atr / a_,
+        "cci": (typ - typ.rolling(20).mean()) / typ.rolling(20).std(), "mfi": plus / (plus + minus), "obv": (np.sign(r.round(7)) * vo).rolling(20).sum() / vo.rolling(20).sum(),
+        "cmf": (clv * vo).rolling(20).sum() / vo.rolling(20).sum(), "aroon": pozycja(25), "ichimoku": (a_ - np.maximum(sA, sB)) / atr, "zloty_krzyz": sma(50) / sma(200), "srednie_20_50": sma(20) / sma(50),
+        "wybicie_55": (a_ - hh(55).shift(1)) / atr, "jakosc_trendu": kor, "ruch_nocny": np.log(o_ / pop).rolling(60, min_periods=40).sum(), "ruch_dzienny": np.log(a_ / o_).rolling(60, min_periods=40).sum(),
+        "cienie": ((dol - gora) * a_ / zakres).fillna(0).rolling(10).mean(), "formacje_swiec": (obj + mlot).rolling(5).sum()}.items()})
     # Otoczenie rynku, opoznione o sesje, bo dane z danego dnia sa publikowane pozniej.
     E = pd.read_csv(K / "otoczenie.csv", parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
     lv, st, us, rp = np.log(E["vix"]), E["r10"], np.log(E["usdpln"]), np.log(E["ropa"].clip(lower=5))
