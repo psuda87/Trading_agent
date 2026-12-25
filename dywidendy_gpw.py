@@ -29,7 +29,7 @@ def wczytaj():
 
 
 def znane(c, a, D, ob, n):
-    """Kupno n sesji przed prawdziwym odcieciem: termin i kwote zna sie zwykle z projektow uchwal walnego zgromadzenia."""
+    """Kupno n sesji przed prawdziwym odcieciem: termin i kwota sa tu znane z gory, takze gdy nie bylo jeszcze zapowiedzi."""
     d = c.index.to_numpy(); L = np.log(a.ffill()).to_numpy(); jest = c.notna().to_numpy() & (ob.to_numpy() >= OBROT); nr = {s: i for i, s in enumerate(c.columns)}; jest[:, nr[WIG]] = False; W = []
     for s, x, zl, nz in D[["symbol", "date", "kwota", "spolka"]].itertuples(index=False):
         if s not in nr: continue
@@ -55,6 +55,6 @@ if __name__ == "__main__":
     p.write_text(f"""<!DOCTYPE html><html lang=pl><head><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Dywidendy na GPW</title><style>body{{font:16px/1.5 system-ui;max-width:1200px;margin:24px auto;padding:0 16px;color:#222;background:#fff}}div{{overflow-x:auto}}table{{border-collapse:collapse;font-size:15px}}td,th{{padding:8px 16px 8px 0;border-bottom:1px solid #ddd;text-align:left;white-space:nowrap}}small{{color:#666}}</style></head><body>
 <h1>Kupno przed dywidendą na GPW</h1><p>Spółki z dywidendą od 2005 r., także wycofane z giełdy, o typowym obrocie co najmniej 100 tys. zł dziennie. Sprzedaż na ostatniej sesji przed odcięciem, więc bez dywidendy. Wynik względem średniej tych spółek; w nawiasie przedział 95%.</p>
 <div><table><tr><th>Kupno przed<th>Lata<th>Dywidenda<th>Ile<th>Zysk względem rynku<th>Po kosztach {str(KOSZT).replace('.', ',')}%<th>Udane po kosztach<th>Te same spółki 45 sesji wcześniej<th>Sam kurs<th>Tyle samo sesji po odcięciu</tr>{w}</table></div>
-<p>Termin i kwota są zwykle znane z projektów uchwał walnego zgromadzenia, ale przy 30 sesjach nie zawsze. Ostatnie dwa lata są odłożone na test końcowy. Bez podatków. To nie porada inwestycyjna.</p></body></html>""", encoding="utf-8"); print("Raport:", p)
+<p>Uwaga: badanie zna z góry prawdziwy termin i kwotę. Przy 20 i 30 sesjach dywidenda mogła nie być jeszcze ogłoszona, więc część zysku może być reakcją na samą zapowiedź. Najbliżej rzeczywistości jest 10 sesji. Ostatnie dwa lata są odłożone na test końcowy. Bez podatków. To nie porada inwestycyjna.</p></body></html>""", encoding="utf-8"); print("Raport:", p)
     if "--otworz" in sys.argv:
         import webbrowser; webbrowser.open(p.as_uri())
