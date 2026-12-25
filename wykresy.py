@@ -21,6 +21,13 @@ torch.backends.cudnn.benchmark = True
 class Stop(Exception): pass
 
 
+def print(*a, _druk=print, **k):
+    """Na ekran i do nauka/wykresy_log.txt (najwyzej ok. 1 MB)."""
+    _druk(*a, **k); p = N / "wykresy_log.txt"
+    if p.exists() and p.stat().st_size > 1e6: os.replace(p, N / "wykresy_log_stary.txt")
+    with open(p, "a", encoding="utf-8") as f: f.write(f"{datetime.datetime.now():%H:%M:%S} " + " ".join(map(str, a)) + "\n")
+
+
 def kanaly(P):
     """Tablica [spolka, kanal, dzien]. Wszystko wzgledne, wiec poziom kursu i nazwa nie maja znaczenia; dzien t uzywa danych do t."""
     a, v = P["adj"], P["volume"]; c = np.log(a); r = c.diff(); m = r.mean(axis=1); zm = r.rolling(60, min_periods=30).std().clip(lower=.002); lv = np.log(v.where(v > 0)); zmr = m.rolling(60, min_periods=30).std().clip(lower=.001)
