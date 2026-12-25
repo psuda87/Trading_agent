@@ -13,7 +13,7 @@ import torch.nn.functional as F
 import ucz_sie as U
 
 N, WERSJA = U.N, 1
-NARAZ = 2                                                     # tyle pomyslow liczy naraz karta 12 GB
+NARAZ = 3                                                     # tyle pomyslow liczy naraz karta 12 GB
 PULA, ZAMEK = concurrent.futures.ThreadPoolExecutor(4), threading.Lock(); KANALY_ZAMEK = threading.Lock()
 DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 KANALY = ("zwrot", "wzgledem rynku", "szczyt", "dolek", "otwarcie", "obrot", "rynek", "jest")
@@ -148,12 +148,22 @@ def opisz(g):
 WYBOR = dict(rodzaj=["splot", "splot", "pamiec", "uwaga"], okno=[20, 60, 120, 250], H=[5, 20, 60], lata=[5, 99], szerokosc=[32, 64, 128], warstwy=[2, 4, 6], rzut=[0., .1, .3, .5], krok=[3e-4, 1e-3, 3e-3], kara=[1e-4, 1e-2, .1], epoki=[2, 4, 8, 12], kopie=[1, 2, 4], bufor=[0, 1])
 
 
-def losowy(rng): return opisz(dict({k: v[int(rng.integers(len(v)))] for k, v in WYBOR.items()}, cechy=[], wlasne=[], model="siec"))
+def koszt(g):
+    """Przyblizony czas liczenia; ok. 40 to kilka minut na RTX 3060. Ciezsze sieci pomijamy, bo zablokowalyby nauke."""
+    siec = g["okno"] * g["warstwy"] / 360 if g["rodzaj"] == "splot" else g["okno"] * max(1, g["warstwy"] // 2) / 100 if g["rodzaj"] == "pamiec" else .5
+    return g["kopie"] * g["epoki"] * (1.7 if g["lata"] == 99 else 1) * siec * (1 + g["szerokosc"] / 64) / 1.5
+
+
+def losowy(rng):
+    while True:
+        g = dict({k: v[int(rng.integers(len(v)))] for k, v in WYBOR.items()}, cechy=[], wlasne=[], model="siec")
+        if koszt(g) <= 40: return opisz(g)
 
 
 def zmien(g, rng):
     n = dict(g)
-    while all(n[k] == g[k] for k in WYBOR):
+    while all(n[k] == g[k] for k in WYBOR) or koszt(n) > 40:
+        n = dict(g)
         for k in rng.choice(list(WYBOR), int(rng.integers(1, 4)), replace=False): n[k] = WYBOR[k][int(rng.integers(len(WYBOR[k])))]
     return opisz(n)
 
