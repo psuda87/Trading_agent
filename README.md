@@ -59,3 +59,8 @@ na losowych podziałach spółek, poprawia najlepszy i próbuje dalej. Po ponown
 Dobry pomysł podchodzi do sprawdzianu na ślepo: obce spółki, późniejsze lata, ukryte nazwy. Ostatnie 500 sesji zostaje w sejfie.
 
 `pobierz_otoczenie.py` pobiera VIX i rentowności obligacji (FRED) oraz kurs USD/PLN (NBP). Koszty transakcji w nauce rosną razem z VIX.
+
+## Szukanie klucza
+
+`KLUCZ.bat` (`klucz.py`) zamienia fragment wykresu na jeden z 20 kształtów, dokłada stan wskaźników i sprawdza ok. 1,3 mln połączeń z tym,
+co działo się potem. Najlepsze sprawdza na innych spółkach i późniejszych latach oraz porównuje z przypadkiem. Wynik: `raporty/klucz.html`.

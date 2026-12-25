@@ -33,9 +33,10 @@ OPIS = {"miesiac": "ostatni miesiąc", "polrocze": "ostatnie pół roku", "rok":
         "o_kredyt": "strach na rynku obligacji", "o_ropa_zmiana": "zmiana ceny ropy", "o_trend_rynku": "trend rynku", "o_szerokosc": "ile spółek jest w trendzie", "o_rozrzut": "rozrzut wyników spółek",
         "stochastyczny": "oscylator stochastyczny", "adx": "ADX (siła trendu)", "di_roznica": "kierunek trendu (+DI/−DI)", "atr": "ATR", "cci": "CCI", "mfi": "MFI", "obv": "OBV", "cmf": "Chaikin Money Flow",
         "aroon": "Aroon", "ichimoku": "położenie względem chmury Ichimoku", "zloty_krzyz": "średnia 50 względem 200", "srednie_20_50": "średnia 20 względem 50", "wybicie_55": "wybicie z kanału 55 sesji",
-        "jakosc_trendu": "równość trendu", "ruch_nocny": "ruch między sesjami", "ruch_dzienny": "ruch w trakcie sesji", "cienie": "przewaga dolnych cieni świec", "formacje_swiec": "formacje świecowe"}
+        "jakosc_trendu": "równość trendu", "ruch_nocny": "ruch między sesjami", "ruch_dzienny": "ruch w trakcie sesji", "cienie": "przewaga dolnych cieni świec", "formacje_swiec": "formacje świecowe",
+        **{f"ksztalt_{k}": f"kształt wykresu, fala {k}" for k in range(1, 7)}, "ksztalt_obrotu": "kształt obrotów"}
 PROG_DOPUSZCZENIA = .3
-WERSJA = 5                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
+WERSJA = 6                                            # zmiana danych lub kosztow: mistrz musi obronic sie od nowa
 
 
 def przygotuj(P=None):
@@ -116,6 +117,12 @@ def zbuduj(P):
         "cmf": (clv * vo).rolling(20).sum() / vo.rolling(20).sum(), "aroon": pozycja(25), "ichimoku": (a_ - np.maximum(sA, sB)) / atr, "zloty_krzyz": sma(50) / sma(200), "srednie_20_50": sma(20) / sma(50),
         "wybicie_55": (a_ - hh(55).shift(1)) / atr, "jakosc_trendu": kor, "ruch_nocny": np.log(o_ / pop).rolling(60, min_periods=40).sum(), "ruch_dzienny": np.log(a_ / o_).rolling(60, min_periods=40).sum(),
         "cienie": ((dol - gora) * a_ / zakres).fillna(0).rolling(10).mean(), "formacje_swiec": (obj + mlot).rolling(5).sum()}.items()})
+    # Ksztalt ostatnich 60 sesji rozlozony na fale: 1 = ogolny kierunek, 2 = luk (dno lub szczyt), dalej coraz drobniejsze.
+    fale = np.cos(np.pi * np.arange(1, 7)[:, None] * (np.arange(60) + .5) / 60)
+    def fala(v, k):
+        z = np.full(v.shape, np.nan); z[59:] = np.lib.stride_tricks.sliding_window_view(v.to_numpy(), 60, axis=0) @ fale[k - 1]
+        return pd.DataFrame(z, index=dni, columns=kol0) / v.rolling(60).std()
+    F.update({f"ksztalt_{k}": rk(fala(c, k)) for k in range(1, 7)}); F["ksztalt_obrotu"] = rk(fala(np.log(vo.where(vo > 0).ffill(limit=5)), 1))
     # Otoczenie rynku, opoznione o sesje, bo dane z danego dnia sa publikowane pozniej.
     E = pd.read_csv(K / "otoczenie.csv", parse_dates=["date"]).set_index("date").ffill(limit=7).reindex(dni.union(pd.date_range(dni[0], dni[-1]))).ffill(limit=7).reindex(dni).shift(1)
     lv, st, us, rp = np.log(E["vix"]), E["r10"], np.log(E["usdpln"]), np.log(E["ropa"].clip(lower=5))
