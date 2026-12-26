@@ -13,7 +13,7 @@ import torch.nn.functional as F
 import ucz_sie as U
 
 N, WERSJA = U.N, 1
-NARAZ = 3                                                     # tyle pomyslow liczy naraz karta 12 GB
+NARAZ = 2                                                     # tyle pomyslow liczy naraz karta 12 GB
 PULA, ZAMEK = concurrent.futures.ThreadPoolExecutor(4), threading.Lock(); KANALY_ZAMEK = threading.Lock()
 DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 KANALY = ("zwrot", "wzgledem rynku", "szczyt", "dolek", "otwarcie", "obrot", "rynek", "jest")
@@ -230,10 +230,11 @@ if __name__ == "__main__":
     print(f"PyTorch {torch.__version__}, " + (f"karta {torch.cuda.get_device_name()}, {torch.cuda.get_device_properties(0).total_memory / 2**30:.0f} GB" if DEV.type == "cuda" else "procesor"))
     if os.name == "nt": U.nie_usypiaj()                       # komputer nie usnie takze wtedy, gdy dziala tylko ten agent
     (N / "restart_wykresy.txt").unlink(missing_ok=True); D = U.przygotuj(); D["siec"] = model_sieci; d = wczytaj_stan(); print(f"Spolki: {len(D['spolki'])}, dane do {D['dni'][-1]:%Y-%m-%d}."); i = bledy = 0; obc = zuzycie() if DEV.type == "cuda" else []
+    if DEV.type == "cuda": torch.cuda.set_per_process_memory_fraction(.8)      # reszta dla Windows; po przepelnieniu karta zwalnia kilkukrotnie
     while not a.rundy or i < a.rundy:
         kopia = json.dumps(d, ensure_ascii=False)
         try:
-            zatrzymaj(); t0 = time.time(); obc.clear(); zm = runda(D, d); zapisz(d); i += 1; bledy = 0; print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, {time.time() - t0:.0f} s" + (f", pamiec karty {torch.cuda.max_memory_allocated() / 2**30:.1f} GB, obciazenie karty {np.mean(obc or [0]):.0f}%" if DEV.type == "cuda" else "")); oddaj_ceche(D, d)
+            zatrzymaj(); t0 = time.time(); obc.clear(); DEV.type == "cuda" and (torch.cuda.empty_cache(), torch.cuda.reset_peak_memory_stats()); zm = runda(D, d); zapisz(d); i += 1; bledy = 0; print(f"Runda {d['runda']}: pomyslow {d['proby']}, ocena mistrza {d['historia'][-1][1]:+.2f}{', NOWY MISTRZ' if zm else ''}, {time.time() - t0:.0f} s" + (f", pamiec karty {torch.cuda.max_memory_allocated() / 2**30:.1f} GB, obciazenie karty {np.mean(obc or [0]):.0f}%" if DEV.type == "cuda" else "")); oddaj_ceche(D, d)
         except Stop:
             if (N / "stop.txt").exists(): print("Zatrzymane na prosbe. Postep jest zapisany."); break
             (N / "restart_wykresy.txt").unlink(missing_ok=True); raise SystemExit(3)
