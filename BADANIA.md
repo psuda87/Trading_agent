@@ -28,3 +28,18 @@ wiadomości prasowych oraz spółek przejętych i zbankrutowanych.
 - Wymyślanie wskaźników przez komputer: AlphaGen (https://arxiv.org/abs/2306.12964). U nas prostsza wersja: działania na dwóch informacjach.
 - Zakupy akcji przez zarząd (formularz 4): SEC udostępnia darmowe zbiory kwartalne od 2006 r. Liczyć od dnia ujawnienia, tylko zakupy rynkowe.
 - Krótka sprzedaż: na razie bez wygodnego darmowego źródła wstecz do 2013 r.
+
+## Kupno po ogłoszeniu dywidendy na GPW (26.12.2026)
+
+`pobierz_espi.py` pobiera komunikaty ESPI z gpw.pl, `dywidendy_espi.py` liczy wynik. Reguły zapisano przed obejrzeniem wyniku. Podgląd na około połowie spółek nie zmienił reguł.
+
+| Dywidenda ponad 6% | Lata | Ile | Zysk względem rynku (95%) |
+|---|---|---:|---:|
+| Kupno dzień po ogłoszeniu | 2005–2015 | 37 | −1,8% (−6,6 do +2,8) |
+| Kupno dzień po ogłoszeniu | 2016–2024 | 121 | +3,6% (+1,3 do +5,8) |
+| Kupno 10 sesji przed odcięciem | 2005–2015 | 31 | −0,2% (−2,5 do +1,8) |
+| Kupno 10 sesji przed odcięciem | 2016–2024 | 112 | +1,0% (−0,6 do +3,4) |
+
+Przed kosztami 0,8%. Wniosek: część wcześniejszego wyniku (+4,4% i +3,4% przy 20 sesjach) brała się ze znajomości przyszłości. W latach 2016–2024 sam skok przy ogłoszeniu dawał +3,2% i kupujący już go nie dostaje. Przewaga po ogłoszeniu jest widoczna tylko w nowszych latach, więc to hipoteza do sprawdzenia na nowych dywidendach, a nie potwierdzona reguła.
+
+Ograniczenia: brak 106 spółek, głównie wycofanych z giełdy (578 z 3274 dywidend); kwota odczytywana automatycznie, zgodna z wypłaconą w 88% przypadków; 12 grup w tabeli, więc jedna dodatnia może być przypadkiem.
