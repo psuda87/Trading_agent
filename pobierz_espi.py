@@ -29,7 +29,11 @@ WZOR = re.compile(r"dywidend|podzia\w* zysk|przeznaczeni\w* zysk", re.I)
 
 
 def tresc(nr):
-    time.sleep(1); t = urllib.request.urlopen(urllib.request.Request(f"https://www.gpw.pl/komunikat?geru_id={nr}", headers={"User-Agent": "agent-wykresy/1.0 (personal research)"}), timeout=90).read().decode("utf-8", "replace")
+    for i in range(4):                                         # strona czasem urywa odpowiedz
+        try: time.sleep(1); t = urllib.request.urlopen(urllib.request.Request(f"https://www.gpw.pl/komunikat?geru_id={nr}", headers={"User-Agent": "agent-wykresy/1.0 (personal research)"}), timeout=90).read().decode("utf-8", "replace"); break
+        except Exception:
+            if i == 3: raise
+            time.sleep(8)
     x = re.sub(r"\s+", " ", html.unescape(re.sub(r"<script.*?</script>|<[^>]+>", " ", t, flags=re.S))); m = re.search(r"Tre[sś][cć] raportu:?(.*?)(?:Nazwa arkusza|MESSAGE \(|INFORMACJE O PODMIOCIE|Za[lł]ączniki|$)", x, re.S); return (m[1].strip() if m else "")[:6000]
 
 

@@ -73,6 +73,8 @@ co działo się potem. Najlepsze sprawdza na innych spółkach i późniejszych 
 
 **Agent wykresowy (karta NVIDIA).** `WYKRESY.bat` uruchamia `wykresy.py`: sieć neuronową, która ogląda świece i obroty. Pracuje obok pozostałych, w osobnym pliku `nauka/wykresy.json`, z tymi samymi zasadami i wspólnym licznikiem sprawdzianów. Jej oceny może potem wykorzystać agent wspólny. Testy: `python tests/test_wykresy.py`.
 
+**Radar dywidend.** `RADAR.bat` co 3 godziny sprawdza nowe komunikaty GPW i prowadzi test na papierze według zasad ustalonych z góry. Wynik: `raporty/radar_dywidend.html`.
+
 `WLACZ_AGENTOW.bat` włącza wszystkich, `WYLACZ_KOMPUTER.bat` zapisuje postęp i wyłącza komputer.
 
 `python kierunek.py` osobno mierzy, czy agent umie przewidzieć sam wzrost lub spadek: `raporty/kierunek_v2.html`.

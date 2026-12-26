@@ -43,3 +43,9 @@ wiadomości prasowych oraz spółek przejętych i zbankrutowanych.
 Przed kosztami 0,8%. Wniosek: część wcześniejszego wyniku (+4,4% i +3,4% przy 20 sesjach) brała się ze znajomości przyszłości. W latach 2016–2024 sam skok przy ogłoszeniu dawał +3,2% i kupujący już go nie dostaje. Przewaga po ogłoszeniu jest widoczna tylko w nowszych latach, więc to hipoteza do sprawdzenia na nowych dywidendach, a nie potwierdzona reguła.
 
 Ograniczenia: brak 106 spółek, głównie wycofanych z giełdy (578 z 3274 dywidend); kwota odczytywana automatycznie, zgodna z wypłaconą w 88% przypadków; 12 grup w tabeli, więc jedna dodatnia może być przypadkiem.
+
+### Test na żywo
+
+`radar_dywidend.py` zapisuje sygnały od 27.12.2026 według zasad z nagłówka pliku (stopa co najmniej 6%, kupno nazajutrz, sprzedaż przed odcięciem, porównanie z WIG). Ocena po 30 zakończonych transakcjach. Ogłoszenia od października do 26.12.2026 są tylko podglądem: ich wyniki zostały obejrzane, leżą w okresie sejfu GPW i nie liczą się do testu. Zasady ustalono przed ich obejrzeniem i nie zmieniono.
+
+Ogłoszenia kwot w latach 2016–2024: marzec 16%, kwiecień 23%, maj 30%, czerwiec 13%, styczeń 1%.
