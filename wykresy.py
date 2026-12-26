@@ -149,20 +149,20 @@ WYBOR = dict(rodzaj=["splot", "splot", "pamiec", "uwaga"], okno=[20, 60, 120, 25
 
 
 def koszt(g):
-    """Przyblizony czas liczenia; ok. 40 to kilka minut na RTX 3060. Ciezsze sieci pomijamy, bo zablokowalyby nauke."""
-    siec = g["okno"] * g["warstwy"] / 360 if g["rodzaj"] == "splot" else g["okno"] * max(1, g["warstwy"] // 2) / 100 if g["rodzaj"] == "pamiec" else .5
+    """Przyblizony czas liczenia; 25 to kilka minut na RTX 3060. Ciezsze sieci pomijamy, bo zablokowalyby nauke."""
+    siec = g["okno"] * g["warstwy"] / 360 if g["rodzaj"] == "splot" else g["okno"] * max(1, g["warstwy"] // 2) / 100 if g["rodzaj"] == "pamiec" else g["okno"] * min(4, g["warstwy"]) / 240
     return g["kopie"] * g["epoki"] * (1.7 if g["lata"] == 99 else 1) * siec * (1 + g["szerokosc"] / 64) / 1.5
 
 
 def losowy(rng):
     while True:
         g = dict({k: v[int(rng.integers(len(v)))] for k, v in WYBOR.items()}, cechy=[], wlasne=[], model="siec")
-        if koszt(g) <= 40: return opisz(g)
+        if koszt(g) <= 25: return opisz(g)
 
 
 def zmien(g, rng):
     n = dict(g)
-    while all(n[k] == g[k] for k in WYBOR) or koszt(n) > 40:
+    while all(n[k] == g[k] for k in WYBOR) or koszt(n) > 25:
         n = dict(g)
         for k in rng.choice(list(WYBOR), int(rng.integers(1, 4)), replace=False): n[k] = WYBOR[k][int(rng.integers(len(WYBOR[k])))]
     return opisz(n)
