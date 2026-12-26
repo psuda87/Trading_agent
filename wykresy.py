@@ -228,6 +228,7 @@ if __name__ == "__main__":
     if a.cpu: DEV = torch.device("cpu")
     elif DEV.type != "cuda": raise SystemExit("PyTorch nie widzi karty NVIDIA.")
     print(f"PyTorch {torch.__version__}, " + (f"karta {torch.cuda.get_device_name()}, {torch.cuda.get_device_properties(0).total_memory / 2**30:.0f} GB" if DEV.type == "cuda" else "procesor"))
+    if os.name == "nt": U.nie_usypiaj()                       # komputer nie usnie takze wtedy, gdy dziala tylko ten agent
     (N / "restart_wykresy.txt").unlink(missing_ok=True); D = U.przygotuj(); D["siec"] = model_sieci; d = wczytaj_stan(); print(f"Spolki: {len(D['spolki'])}, dane do {D['dni'][-1]:%Y-%m-%d}."); i = bledy = 0; obc = zuzycie() if DEV.type == "cuda" else []
     while not a.rundy or i < a.rundy:
         kopia = json.dumps(d, ensure_ascii=False)
